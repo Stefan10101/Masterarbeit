@@ -128,8 +128,11 @@ def run_variable(cfg, var, fit_splits, score_splits, mode, n_folds, max_stations
             continue
         val = train[train["split"] == "dev"] if "dev" in train["split"].values else None
         model = RGI(rcfg)
-        log_amt = str(cfg.get("time_resolution", "")).lower() != "monthly"
-        model.fit(train, var, val_df=val if val is not None and len(val) else None, force_log_amount=log_amt)
+        # log1p amount path only for precip/snow (two_step_var). Temperature
+        # and other unbounded variables stay on the raw scale so negatives
+        # are possible. The previous resolution test forced log1p on every
+        # non-monthly variable and floored temperature at 0.
+        model.fit(train, var, val_df=val if val is not None and len(val) else None)
         # Same-timestamp senders, excluding the held-out stations.
         for t, hold_t in hold.groupby("time", sort=False):
             others = panel[(panel["time"] == t) & (~panel["station_name"].isin(hold_set))]

@@ -11,6 +11,10 @@ Model-specific comparisons (by_method/) use IDW as reference.
 Usage (from CODE/):
   python shared/plotting/compare_llocv.py --variable all --time-resolution weekly
   python shared/plotting/compare_llocv.py --variable temp_mean --split test
+
+--variable all plots every parent and child variable from COLUMN_VARS
+(precip_sum, temp_mean/min/max, wind_mean/max, rh_mean, snow_mean/max/min,
+slr/min/max, swe/min/max). Overview heatmaps include the same set.
 """
 
 from __future__ import annotations
@@ -43,6 +47,7 @@ from paths import (  # noqa: E402
     get_station_terrain_path,
     get_metadata_path,
 )
+from shared.splits.evaluation_sets import COLUMN_VARS  # noqa: E402
 
 # Active thesis suite. BSS and TPS dropped 2026-10-20 / 2026-11-04.
 DEFAULT_METHODS = [
@@ -56,6 +61,78 @@ COLORS = {
     "Kriging": "#2ca02c", "Kriging-OK": "#98df8a", "Kriging-RK": "#2ca02c",
     "GAM": "#d62728", "CNN": "#9467bd", "Frei": "#e377c2", "SMACNP": "#bcbd22",
 }
+
+
+def _finite(x, y):
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    m = np.isfinite(x) & np.isfinite(y)
+    return x[m], y[m]
+
+
+def _percentile_limits(vals, lo=1.0, hi=99.0, pad=0.04):
+    """Robust axis limits from percentiles. Returns (lo, hi) or None."""
+    v = np.asarray(vals, dtype=float)
+    v = v[np.isfinite(v)]
+    if v.size < 2:
+        return None
+    p_lo, p_hi = np.percentile(v, [lo, hi])
+    span = p_hi - p_lo
+    if span <= 0:
+        span = max(abs(p_hi), 1.0)
+    return float(p_lo - pad * span), float(p_hi + pad * span)
+
+
+def _annotate_scores(ax, obs, pred):
+    """MAE / RMSE / Corr in the upper-left, white background."""
+    met = compute_metrics(obs, pred)
+    txt = (f"MAE: {met['mae']:.3f}\n"
+           f"RMSE: {met['rmse']:.3f}\n"
+           f"Corr: {met['r']:.3f}")
+    ax.text(0.03, 0.97, txt, transform=ax.transAxes, va="top", ha="left",
+            fontsize=8, family="monospace",
+            bbox=dict(boxstyle="round,pad=0.25", facecolor="white",
+                      alpha=0.8, edgecolor="none"))
+
+
+def _hexbin(ax, x, y, cmap="viridis", gridsize=70):
+    """Density hexbin. Returns the HexbinCollection or None."""
+    x, y = _finite(x, y)
+    if x.size == 0:
+        return None
+    return ax.hexbin(x, y, gridsize=gridsize, cmap=cmap, mincnt=1, linewidths=0)
+
+
+def _add_cbar(fig, hb, ax, label="Density of Points"):
+    """Colorbar attached to a single axes, outside the plot area."""
+    if hb is None:
+        return
+    cbar = fig.colorbar(hb, ax=ax, shrink=0.85, pad=0.03, fraction=0.046)
+    cbar.set_label(label, fontsize=8)
+    cbar.ax.tick_params(labelsize=7)
+
+
+def _set_limits(ax, x, y, x_extra=None, y_extra=None, equal=False):
+    """Clip view to 1–99th percentile of the supplied values."""
+    xs = [np.asarray(x, float)]
+    ys = [np.asarray(y, float)]
+    if x_extra is not None:
+        xs.append(np.asarray(x_extra, float))
+    if y_extra is not None:
+        ys.append(np.asarray(y_extra, float))
+    x_all = np.concatenate(xs)
+    y_all = np.concatenate(ys)
+    xlim = _percentile_limits(x_all)
+    ylim = _percentile_limits(y_all)
+    if equal and xlim is not None and ylim is not None:
+        lo = min(xlim[0], ylim[0])
+        hi = max(xlim[1], ylim[1])
+        xlim = ylim = (lo, hi)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    return xlim, ylim
 
 
 def compute_metrics(obs, pred) -> dict:
@@ -356,6 +433,12 @@ def plot_skill(tab: pd.DataFrame, ref: str, split: str, title: str, out: Path):
 
 
 def plot_station_box(df: pd.DataFrame, split: str, title: str, out: Path):
+    """Violin of per-station RMSE.
+
+    Violin is computed only on stations at or below the global 99th percentile.
+    Stations above that are drawn as individual points at their true RMSE
+    (no annotations, y-axis left free).
+    """
     part = df[df["split"] == split] if split != "all" else df
     recs = []
     for (method, sta), g in part.groupby(["method", "station_name"]):
@@ -365,15 +448,36 @@ def plot_station_box(df: pd.DataFrame, split: str, title: str, out: Path):
     if box.empty:
         return
     methods = list(dict.fromkeys(box["method"]))
-    data = [box.loc[box["method"] == m, "rmse"].to_numpy() for m in methods]
-    fig, ax = plt.subplots(figsize=(8.5, 4.4))
-    bp = ax.boxplot(data, labels=methods, showfliers=False, patch_artist=True)
-    for patch, method in zip(bp["boxes"], methods):
-        patch.set_facecolor(_color(method))
-        patch.set_alpha(0.7)
+    full = [box.loc[box["method"] == m, "rmse"].to_numpy() for m in methods]
+    p99 = float(np.percentile(box["rmse"].to_numpy(), 99))
+    body = [d[d <= p99] if d.size else d for d in full]
+    # violinplot needs at least two points per series
+    body = [d if d.size >= 2 else np.array([d[0], d[0]]) if d.size == 1 else np.array([0.0, 0.0])
+            for d in body]
+
+    fig, ax = plt.subplots(figsize=(9.2, 4.8))
+    parts = ax.violinplot(body, showmeans=False, showmedians=False, showextrema=False)
+    for vp, method in zip(parts["bodies"], methods):
+        vp.set_facecolor(_color(method))
+        vp.set_edgecolor("black")
+        vp.set_alpha(0.75)
+
+    for i, (d_body, d_full) in enumerate(zip(body, full), start=1):
+        if d_body.size:
+            med = float(np.median(d_body))
+            ax.plot([i - 0.18, i + 0.18], [med, med], color="#d62728", lw=1.6, zorder=4)
+            ax.plot([i, i], [float(d_body.min()), float(d_body.max())],
+                    color="black", lw=0.8, zorder=3)
+        outliers = d_full[d_full > p99]
+        if outliers.size:
+            rng = np.random.default_rng(i)
+            jitter = rng.uniform(-0.1, 0.1, size=outliers.size)
+            ax.scatter(i + jitter, outliers, s=16, c="black", zorder=5, linewidths=0)
+
+    ax.set_xticks(range(1, len(methods) + 1))
+    ax.set_xticklabels(methods, rotation=45, ha="right")
     ax.set_ylabel("station RMSE")
     ax.set_title(title)
-    ax.tick_params(axis="x", rotation=45)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
     fig.savefig(out, dpi=160)
@@ -388,18 +492,23 @@ def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path):
         return
     ncol = min(3, n)
     nrow = int(np.ceil(n / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 4.0 * nrow), squeeze=False)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(5.2 * ncol, 4.4 * nrow), squeeze=False)
     for ax, method in zip(axes.ravel(), methods):
         g = part[part["method"] == method]
-        ax.scatter(g.observed, g.predicted, s=4, alpha=0.2, linewidths=0, c=_color(method))
-        lo = np.nanmin([g.observed.min(), g.predicted.min()])
-        hi = np.nanmax([g.observed.max(), g.predicted.max()])
-        ax.plot([lo, hi], [lo, hi], "k", lw=0.7)
-        met = compute_metrics(g.observed, g.predicted)
-        ax.set_title(f"{method}  RMSE={met['rmse']:.3f}")
+        xo, yp = _finite(g.observed, g.predicted)
+        if xo.size == 0:
+            ax.axis("off")
+            continue
+        hb = _hexbin(ax, xo, yp)
+        xlim, _ = _set_limits(ax, xo, yp, equal=True)
+        if xlim is not None:
+            ax.plot(xlim, xlim, "r--", lw=1.0, zorder=3)
+        _annotate_scores(ax, xo, yp)
+        ax.set_title(method)
         ax.set_xlabel("observed")
         ax.set_ylabel("predicted")
         ax.set_aspect("equal", adjustable="box")
+        _add_cbar(fig, hb, ax)
     for ax in axes.ravel()[n:]:
         ax.axis("off")
     fig.suptitle(title)
@@ -467,11 +576,18 @@ def _load_regions():
     """11 HydroBASINS polygons, numbered 1..11 from west to east by centroid longitude."""
     from paths import get_source_root
     import geopandas as gpd
+    from pyproj import Transformer
     basins_path = get_source_root() / "Basins" / "basins_n11.geojson"
     if not basins_path.exists():
         return None
     basins = gpd.read_file(basins_path).to_crs("EPSG:4326").reset_index(drop=True)
-    basins["_lon"] = basins.geometry.centroid.x
+    # Centroid in projected CRS to avoid the geographic-CRS warning.
+    basins_m = basins.to_crs("EPSG:31287")
+    cents_m = basins_m.geometry.centroid
+    tr = Transformer.from_crs("EPSG:31287", "EPSG:4326", always_xy=True)
+    lon, lat = tr.transform(cents_m.x.to_numpy(), cents_m.y.to_numpy())
+    basins["_lon"] = lon
+    basins["_lat"] = lat
     basins = basins.sort_values("_lon").reset_index(drop=True)
     basins["_lab"] = [str(i + 1) for i in range(len(basins))]
     return basins
@@ -518,8 +634,7 @@ def plot_region_map(out: Path):
     basins.plot(ax=ax, facecolor="none", edgecolor="#c0392b", linewidth=0.8,
                 transform=ccrs.PlateCarree(), zorder=6)
     for _, row in basins.iterrows():
-        c = row.geometry.centroid
-        ax.text(c.x, c.y, row["_lab"], ha="center", va="center", fontsize=11,
+        ax.text(row["_lon"], row["_lat"], row["_lab"], ha="center", va="center", fontsize=11,
                 fontweight="bold", color="black", transform=ccrs.PlateCarree(), zorder=7,
                 bbox=dict(boxstyle="circle,pad=0.15", fc="white", ec="black", lw=0.4))
     ax.set_title("Regions 1–11, west to east")
@@ -614,104 +729,134 @@ def plot_wet_bars(tab: pd.DataFrame, split: str, title: str, out: Path):
 
 def plot_best_vs_idw(df, split, best, out: Path, title: str):
     part = _split(df, split)
-    fig, ax = plt.subplots(figsize=(5.2, 5.0))
-    for method, color, alpha in (( "IDW", "#7f7f7f", 0.25), (best, _color(best), 0.45)):
-        g = part[part["method"] == method]
+    fig, axes = plt.subplots(1, 2, figsize=(11.0, 5.0), squeeze=False)
+    panels = [("IDW", part[part["method"] == "IDW"]), (best, part[part["method"] == best])]
+    for ax, (name, g) in zip(axes.ravel(), panels):
         if g.empty:
+            ax.axis("off")
             continue
-        ax.scatter(g.observed, g.predicted, s=8, alpha=alpha, linewidths=0, c=color, label=method)
-    lo = np.nanmin(part[["observed", "predicted"]].to_numpy())
-    hi = np.nanmax(part[["observed", "predicted"]].to_numpy())
-    ax.plot([lo, hi], [lo, hi], "k--", lw=0.8)
-    ax.set_xlabel("observed")
-    ax.set_ylabel("predicted")
-    ax.set_title(title)
-    ax.legend(frameon=False)
-    ax.set_aspect("equal", adjustable="box")
+        xo, yp = _finite(g.observed, g.predicted)
+        if xo.size == 0:
+            ax.axis("off")
+            continue
+        hb = _hexbin(ax, xo, yp)
+        xlim, _ = _set_limits(ax, xo, yp, equal=True)
+        if xlim is not None:
+            ax.plot(xlim, xlim, "r--", lw=1.0, zorder=3)
+        _annotate_scores(ax, xo, yp)
+        ax.set_title(name)
+        ax.set_xlabel("observed")
+        ax.set_ylabel("predicted")
+        ax.set_aspect("equal", adjustable="box")
+        _add_cbar(fig, hb, ax)
+    fig.suptitle(title)
     fig.tight_layout()
     fig.savefig(out, dpi=160)
     plt.close(fig)
 
 
 def plot_residual_hist_vs(df, split, ref, out: Path, title: str):
+    """One residual histogram per method (method vs ref), x-axis clipped to 1–99th percentile."""
     part = _split(df, split)
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
     if not methods or part[part["method"] == ref].empty:
         return
-    ncol = min(3, len(methods))
-    nrow = int(np.ceil(len(methods) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 3.4 * nrow), squeeze=False)
-    ref_r = (part.loc[part["method"] == ref, "predicted"] - part.loc[part["method"] == ref, "observed"])
-    for ax, method in zip(axes.ravel(), methods):
+    ref_r = (part.loc[part["method"] == ref, "predicted"] - part.loc[part["method"] == ref, "observed"]).to_numpy()
+    ref_r = ref_r[np.isfinite(ref_r)]
+    for method in methods:
         g = part[part["method"] == method]
-        ax.hist(ref_r, bins=40, density=True, alpha=0.45, color="#7f7f7f", label=ref)
-        ax.hist(g.predicted - g.observed, bins=40, density=True, alpha=0.55, color=_color(method), label=method)
+        res = (g.predicted - g.observed).to_numpy()
+        res = res[np.isfinite(res)]
+        if res.size == 0 or ref_r.size == 0:
+            continue
+        fig, ax = plt.subplots(figsize=(5.2, 4.0))
+        combined = np.concatenate([ref_r, res])
+        xlim = _percentile_limits(combined, lo=1.0, hi=99.0, pad=0.06)
+        bins = 50
+        ax.hist(ref_r, bins=bins, density=True, alpha=0.45, color="#7f7f7f", label=ref)
+        ax.hist(res, bins=bins, density=True, alpha=0.55, color=_color(method), label=method)
         ax.axvline(0, color="k", lw=0.7, ls="--")
-        ax.set_title(method)
+        if xlim is not None:
+            ax.set_xlim(xlim)
+        ax.set_title(f"{title} | {method}")
+        ax.set_xlabel("residual")
+        ax.set_ylabel("density")
         ax.legend(fontsize=8, frameon=False)
-    for ax in axes.ravel()[len(methods):]:
-        ax.axis("off")
-    fig.suptitle(title)
-    fig.tight_layout()
-    fig.savefig(out, dpi=140)
-    plt.close(fig)
+        ax.grid(alpha=0.25)
+        fig.tight_layout()
+        dest = out.with_name(out.stem + f"_{method}" + out.suffix)
+        fig.savefig(dest, dpi=140)
+        plt.close(fig)
 
 
 def plot_residual_vs_obs(df, split, ref, out: Path, title: str):
+    """One side-by-side hexbin file per method (method | ref)."""
     part = _split(df, split)
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
     if not methods:
         return
-    ncol = min(3, len(methods))
-    nrow = int(np.ceil(len(methods) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 3.6 * nrow), squeeze=False)
     ref_g = part[part["method"] == ref]
-    for ax, method in zip(axes.ravel(), methods):
+    for method in methods:
         g = part[part["method"] == method]
-        if not ref_g.empty:
-            ax.scatter(ref_g.observed, ref_g.predicted - ref_g.observed, s=6, alpha=0.2,
-                       c="#7f7f7f", linewidths=0, label=ref)
-        ax.scatter(g.observed, g.predicted - g.observed, s=6, alpha=0.35,
-                   c=_color(method), linewidths=0, label=method)
-        ax.axhline(0, color="k", lw=0.7, ls="--")
-        ax.set_xlabel("observed")
-        ax.set_ylabel("residual")
-        ax.set_title(method)
-        ax.legend(fontsize=8, frameon=False)
-    for ax in axes.ravel()[len(methods):]:
-        ax.axis("off")
-    fig.suptitle(title)
-    fig.tight_layout()
-    fig.savefig(out, dpi=140)
-    plt.close(fig)
+        fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.6), squeeze=False)
+        panels = [(method, g), (ref, ref_g)]
+        for ax, (name, gg) in zip(axes.ravel(), panels):
+            if gg.empty:
+                ax.axis("off")
+                continue
+            xo, res = _finite(gg.observed, gg.predicted - gg.observed)
+            if xo.size == 0:
+                ax.axis("off")
+                continue
+            hb = _hexbin(ax, xo, res)
+            _set_limits(ax, xo, res, equal=False)
+            ax.axhline(0, color="k", lw=0.7, ls="--", zorder=3)
+            _annotate_scores(ax, gg.observed, gg.predicted)
+            ax.set_title(name)
+            ax.set_xlabel("observed")
+            ax.set_ylabel("residual")
+            _add_cbar(fig, hb, ax)
+        fig.suptitle(f"{title} | {method}")
+        fig.tight_layout()
+        dest = out.with_name(out.stem + f"_{method}" + out.suffix)
+        fig.savefig(dest, dpi=140)
+        plt.close(fig)
 
 
 def plot_scatter_vs(df, split, ref, out: Path, title: str):
+    """One side-by-side hexbin file per method (method | ref)."""
     part = _split(df, split)
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
     if not methods:
         return
-    ncol = min(3, len(methods))
-    nrow = int(np.ceil(len(methods) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 4.0 * nrow), squeeze=False)
     ref_g = part[part["method"] == ref]
-    for ax, method in zip(axes.ravel(), methods):
+    for method in methods:
         g = part[part["method"] == method]
-        if not ref_g.empty:
-            ax.scatter(ref_g.observed, ref_g.predicted, s=6, alpha=0.2, c="#7f7f7f", linewidths=0, label=ref)
-        ax.scatter(g.observed, g.predicted, s=6, alpha=0.35, c=_color(method), linewidths=0, label=method)
-        lo = np.nanmin(part[["observed", "predicted"]].to_numpy())
-        hi = np.nanmax(part[["observed", "predicted"]].to_numpy())
-        ax.plot([lo, hi], [lo, hi], "k--", lw=0.7)
-        ax.set_title(method)
-        ax.legend(fontsize=8, frameon=False)
-        ax.set_aspect("equal", adjustable="box")
-    for ax in axes.ravel()[len(methods):]:
-        ax.axis("off")
-    fig.suptitle(title)
-    fig.tight_layout()
-    fig.savefig(out, dpi=140)
-    plt.close(fig)
+        fig, axes = plt.subplots(1, 2, figsize=(11.0, 5.0), squeeze=False)
+        panels = [(method, g), (ref, ref_g)]
+        for ax, (name, gg) in zip(axes.ravel(), panels):
+            if gg.empty:
+                ax.axis("off")
+                continue
+            xo, yp = _finite(gg.observed, gg.predicted)
+            if xo.size == 0:
+                ax.axis("off")
+                continue
+            hb = _hexbin(ax, xo, yp)
+            xlim, _ = _set_limits(ax, xo, yp, equal=True)
+            if xlim is not None:
+                ax.plot(xlim, xlim, "r--", lw=1.0, zorder=3)
+            _annotate_scores(ax, xo, yp)
+            ax.set_title(name)
+            ax.set_xlabel("observed")
+            ax.set_ylabel("predicted")
+            ax.set_aspect("equal", adjustable="box")
+            _add_cbar(fig, hb, ax)
+        fig.suptitle(f"{title} | {method}")
+        fig.tight_layout()
+        dest = out.with_name(out.stem + f"_{method}" + out.suffix)
+        fig.savefig(dest, dpi=140)
+        plt.close(fig)
 
 
 def plot_by_calendar_month(df, split, metric, title, out: Path):
@@ -789,34 +934,39 @@ def plot_elev_curve(df, split, title, out: Path):
 
 
 def plot_residual_vs_elev(df, split, ref, out: Path, title: str):
+    """One side-by-side hexbin file per method (method | ref)."""
     part = _split(df, split)
     if "elev" not in part.columns or not part["elev"].notna().any():
         return
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
     if not methods:
         return
-    ncol = min(3, len(methods))
-    nrow = int(np.ceil(len(methods) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 3.6 * nrow), squeeze=False)
     ref_g = part[part["method"] == ref]
-    for ax, method in zip(axes.ravel(), methods):
+    for method in methods:
         g = part[part["method"] == method]
-        if not ref_g.empty:
-            ax.scatter(ref_g.elev, ref_g.predicted - ref_g.observed, s=6, alpha=0.2,
-                       c="#7f7f7f", linewidths=0, label=ref)
-        ax.scatter(g.elev, g.predicted - g.observed, s=6, alpha=0.35,
-                   c=_color(method), linewidths=0, label=method)
-        ax.axhline(0, color="k", lw=0.7, ls="--")
-        ax.set_xlabel("elevation (m)")
-        ax.set_ylabel("residual")
-        ax.set_title(method)
-        ax.legend(fontsize=8, frameon=False)
-    for ax in axes.ravel()[len(methods):]:
-        ax.axis("off")
-    fig.suptitle(title)
-    fig.tight_layout()
-    fig.savefig(out, dpi=140)
-    plt.close(fig)
+        fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.6), squeeze=False)
+        panels = [(method, g), (ref, ref_g)]
+        for ax, (name, gg) in zip(axes.ravel(), panels):
+            if gg.empty:
+                ax.axis("off")
+                continue
+            xe, res = _finite(gg.elev, gg.predicted - gg.observed)
+            if xe.size == 0:
+                ax.axis("off")
+                continue
+            hb = _hexbin(ax, xe, res)
+            _set_limits(ax, xe, res, equal=False)
+            ax.axhline(0, color="k", lw=0.7, ls="--", zorder=3)
+            _annotate_scores(ax, gg.observed, gg.predicted)
+            ax.set_title(name)
+            ax.set_xlabel("elevation (m)")
+            ax.set_ylabel("residual")
+            _add_cbar(fig, hb, ax)
+        fig.suptitle(f"{title} | {method}")
+        fig.tight_layout()
+        dest = out.with_name(out.stem + f"_{method}" + out.suffix)
+        fig.savefig(dest, dpi=140)
+        plt.close(fig)
 
 
 def plot_valley_mountain(df, split, title, out: Path):
@@ -1099,8 +1249,8 @@ def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str):
 
 
 
-def plot_station_timeseries(df, split, method, var, out_dir: Path, n: int = 5):
-    """Observed vs predicted time series for the n best and n worst stations by RMSE."""
+def plot_station_timeseries(df, split, method, var, out_dir: Path, n_best: int = 20, n_worst: int = 5):
+    """Observed vs predicted time series for the n_best best and n_worst worst stations by RMSE."""
     part = _split(df, split)
     g = part[part["method"] == method]
     if g.empty:
@@ -1114,38 +1264,45 @@ def plot_station_timeseries(df, split, method, var, out_dir: Path, n: int = 5):
     if not scores:
         return
     scores.sort()
-    best = [s for _, s in scores[:n]]
-    worst = [s for _, s in scores[-n:]]
-    picks = [("best", best), ("worst", worst)]
-    fig, axes = plt.subplots(2, n, figsize=(3.2 * n, 5.6), sharex=False, squeeze=False)
-    for row, (tag, stations) in enumerate(picks):
-        for col in range(n):
-            ax = axes[row, col]
-            if col >= len(stations):
-                ax.axis("off")
-                continue
-            sta = stations[col]
+    best = [s for _, s in scores[:n_best]]
+    worst = [s for _, s in scores[-n_worst:]]
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def _plot_group(stations, tag, ncols=5):
+        n = len(stations)
+        if n == 0:
+            return
+        nrows = (n + ncols - 1) // ncols
+        fig, axes = plt.subplots(nrows, ncols, figsize=(3.2 * ncols, 2.4 * nrows), sharex=False, squeeze=False)
+        for i, sta in enumerate(stations):
+            r, c = divmod(i, ncols)
+            ax = axes[r, c]
             gs = g[g["station_name"] == sta].sort_values("time")
             ax.plot(gs["time"], gs["observed"], color="black", lw=1.0, label="observed")
             ax.plot(gs["time"], gs["predicted"], color=_color(method), lw=1.0, label="predicted")
             rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
-            ax.set_title(f"{tag} {col+1}: {sta}\nRMSE={rmse:.2f}", fontsize=8)
+            ax.set_title(f"{tag} {i+1}: {sta}\nRMSE={rmse:.2f}", fontsize=8)
             ax.tick_params(labelsize=7)
-            if col == 0:
+            if c == 0:
                 ax.set_ylabel(tag)
-            if row == 0 and col == 0:
+            if r == 0 and c == 0:
                 ax.legend(fontsize=7, frameon=False)
-    fig.suptitle(f"{var} | {method} | best/worst stations")
-    fig.tight_layout()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_dir / f"{split}_station_timeseries.png", dpi=140, bbox_inches="tight")
-    plt.close(fig)
+        for i in range(n, nrows * ncols):
+            r, c = divmod(i, ncols)
+            axes[r, c].axis("off")
+        fig.suptitle(f"{var} | {method} | {tag} stations")
+        fig.tight_layout()
+        fig.savefig(out_dir / f"{split}_station_timeseries_{tag}.png", dpi=140, bbox_inches="tight")
+        plt.close(fig)
+
+    _plot_group(best, "best")
+    _plot_group(worst, "worst")
 
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--variable", default="all", help="variable code or 'all' for the five core variables")
+    p.add_argument("--variable", default="all", help="variable code or 'all' for all parent and child variables (COLUMN_VARS)")
     p.add_argument("--time-resolution", default="monthly")
     p.add_argument("--domain", default="full")
     p.add_argument("--resolution", type=int, default=1000)
@@ -1156,8 +1313,7 @@ def main():
     p.add_argument("--ref", default="IDW")
     args = p.parse_args()
 
-    CORE = ("temp_mean", "precip_sum", "wind_mean", "rh_mean", "snow_mean")
-    variables = list(CORE) if args.variable.lower() == "all" else [args.variable]
+    variables = list(COLUMN_VARS) if args.variable.lower() == "all" else [args.variable]
     methods = [m.strip() for m in args.methods.split(",") if m.strip()]
 
     all_tabs = []
