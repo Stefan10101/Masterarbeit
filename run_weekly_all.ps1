@@ -28,29 +28,29 @@ function Run-Step($label, $cmd) {
 # =============================================================================
 # IDW  — finished (maps + LLOCV + params for all 5 vars, 29 Oct)
 # =============================================================================
-# Run-Step "IDW tune"    "python IDW/tune_idw.py --time-resolution weekly --max-times 0 --variables $vars"
-# Run-Step "IDW llocv"   "python IDW/llocv_idw.py --time-resolution weekly --variables $vars"
+ Run-Step "IDW tune"    "python IDW/tune_idw.py --time-resolution weekly --max-times 0 --variables $vars"
+ Run-Step "IDW llocv"   "python IDW/llocv_idw.py --time-resolution weekly --variables $vars"
 # Run-Step "IDW produce" "python IDW/produce_idw_maps.py --time-resolution weekly --variables $vars"
 
 # =============================================================================
 # Kriging  — tune + nested LLOCV finished for all 5; maps only temp_mean
 # =============================================================================
-# Run-Step "Kriging tune"    "python Kriging/tune_kriging.py --time-resolution weekly --max-times 0 --months all --variables $vars"
-# Run-Step "Kriging llocv"   "python Kriging/llocv_kriging.py --time-resolution weekly --variables $vars"
+ Run-Step "Kriging tune"    "python Kriging/tune_kriging.py --time-resolution weekly --max-times 0 --months all --variables $vars"
+ Run-Step "Kriging llocv"   "python Kriging/llocv_kriging.py --time-resolution weekly --variables $vars"
 # Run-Step "Kriging produce" "python Kriging/produce_kriging_maps.py --time-resolution weekly --variables $vars"
 
 # =============================================================================
 # FREI  — tune + nested LLOCV finished for all 5 (30 Oct); maps missing
 # =============================================================================
-#Run-Step "FREI tune"    "python FREI/tune_frei.py --time-resolution weekly --max-times 0 --months all --variables $vars"
-#Run-Step "FREI llocv"   "python FREI/llocv_frei.py --time-resolution weekly --score test --variables $vars"
+Run-Step "FREI tune"    "python FREI/tune_frei.py --time-resolution weekly --max-times 0 --months all --variables $vars"
+Run-Step "FREI llocv"   "python FREI/llocv_frei.py --time-resolution weekly --score test --variables $vars"
 # Run-Step "FREI produce" "python FREI/produce_frei_maps.py --time-resolution weekly --variables $vars"
 
 # =============================================================================
 # GAM  — not started
 # =============================================================================
-#Run-Step "GAM tune"    "python GAM/tune_gam.py --time-resolution weekly --max-times 0 --months all --variables $vars"
-#Run-Step "GAM llocv"   "python GAM/llocv_gam.py --time-resolution weekly --score test --variables $vars"
+Run-Step "GAM tune"    "python GAM/tune_gam.py --time-resolution weekly --max-times 0 --months all --variables $vars"
+Run-Step "GAM llocv"   "python GAM/llocv_gam.py --time-resolution weekly --score test --variables $vars"
 # Run-Step "GAM produce" "python GAM/produce_gam_maps.py --time-resolution weekly --variables $vars"
 
 # =============================================================================

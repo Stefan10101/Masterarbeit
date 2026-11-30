@@ -294,8 +294,8 @@ class PaperScaler:
     def inverse(self, y_norm: np.ndarray) -> np.ndarray:
         y_norm = np.asarray(y_norm, dtype=np.float64)
         if self.two_step:
-            # Amount head is unbounded; a few large outputs explode expm1.
-            y_norm = np.clip(y_norm, -0.05, 1.05)
+            # Clip disabled for amount head (test whether it hurt precip RMSE).
+            # y_norm = np.clip(y_norm, -0.05, 1.05)
             log_y = y_norm * (self.log_max_ - self.log_min_) + self.log_min_
             return np.expm1(log_y)
         else:
@@ -314,7 +314,8 @@ class PaperScaler:
         var_norm = np.asarray(var_norm, dtype=np.float64)
         if not self.two_step:
             return self.inverse(mu_norm)
-        mu_norm = np.clip(np.asarray(mu_norm, dtype=np.float64), -0.05, 1.05)
+        # mu_norm = np.clip(np.asarray(mu_norm, dtype=np.float64), -0.05, 1.05)
+        mu_norm = np.asarray(mu_norm, dtype=np.float64)
         scale = self.log_max_ - self.log_min_
         mu_s = mu_norm * scale + self.log_min_
         var_s = np.maximum(var_norm, 0.0) * (scale ** 2)
