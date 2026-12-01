@@ -5,6 +5,18 @@
 # Stops on first non-zero exit.
 
 $ErrorActionPreference = "Stop"
+
+# Log all terminal output to Daten\Plots\logs
+$datenRoot = Split-Path $PSScriptRoot -Parent
+$logDir = Join-Path $datenRoot "Plots\logs"
+if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+$timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+$scriptBase = [System.IO.Path]::GetFileNameWithoutExtension($MyInvocation.MyCommand.Name)
+$logFile = Join-Path $logDir "${scriptBase}_${timestamp}.txt"
+Start-Transcript -Path $logFile -Force | Out-Null
+Write-Host "Full log will be saved to: $logFile" -ForegroundColor Yellow
+
+try {
 $env:WEEKLY_HOLDOUT_STAMP = Join-Path $PSScriptRoot "Output\_run_stamp\holdout_stamp.json"
 python (Join-Path $PSScriptRoot "shared\splits\stamp_holdout.py")
 if ($LASTEXITCODE -ne 0) { throw "holdout stamp failed" }
@@ -75,3 +87,7 @@ foreach ($v in $vars) {
 }
 
 Write-Host "`nMonthly 2025 maps finished." -ForegroundColor Green
+} finally {
+    Stop-Transcript
+    Write-Host "Log saved to: $logFile" -ForegroundColor Yellow
+}

@@ -6,6 +6,18 @@
 # Stops on first non-zero exit.
 
 $ErrorActionPreference = "Stop"
+
+# Log all terminal output to Daten\Plots\logs
+$datenRoot = Split-Path $PSScriptRoot -Parent
+$logDir = Join-Path $datenRoot "Plots\logs"
+if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+$timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+$scriptBase = [System.IO.Path]::GetFileNameWithoutExtension($MyInvocation.MyCommand.Name)
+$logFile = Join-Path $logDir "${scriptBase}_${timestamp}.txt"
+Start-Transcript -Path $logFile -Force | Out-Null
+Write-Host "Full log will be saved to: $logFile" -ForegroundColor Yellow
+
+try {
 $env:WEEKLY_HOLDOUT_STAMP = Join-Path $PSScriptRoot "Output\_run_stamp\holdout_stamp.json"
 python (Join-Path $PSScriptRoot "shared\splits\stamp_holdout.py")
 if ($LASTEXITCODE -ne 0) { throw "holdout stamp failed" }
@@ -27,32 +39,32 @@ function Run-Step($label, $cmd) {
 }
 
 # IDW — tune capped at 365; LLOCV full test year
-#Run-Step "IDW tune"  "python IDW/tune_idw.py --time-resolution $res $cap --variables $($vars -join ' ')"
-#Run-Step "IDW llocv" "python IDW/llocv_idw.py --time-resolution $res --variables $($vars -join ' ')"
+Run-Step "IDW tune"  "python IDW/tune_idw.py --time-resolution $res $cap --variables $($vars -join ' ')"
+Run-Step "IDW llocv" "python IDW/llocv_idw.py --time-resolution $res --variables $($vars -join ' ')"
 # Run-Step "IDW produce" "python IDW/produce_idw_maps.py --time-resolution $res --variables $($vars -join ' ')"
 
 # Kriging — needs --months all
-#Run-Step "Kriging tune"  "python Kriging/tune_kriging.py --time-resolution $res $cap --months all --variables $($vars -join ' ')"
-#Run-Step "Kriging llocv" "python Kriging/llocv_kriging.py --time-resolution $res --variables $($vars -join ' ')"
+Run-Step "Kriging tune"  "python Kriging/tune_kriging.py --time-resolution $res $cap --months all --variables $($vars -join ' ')"
+Run-Step "Kriging llocv" "python Kriging/llocv_kriging.py --time-resolution $res --variables $($vars -join ' ')"
 # Run-Step "Kriging produce" "python Kriging/produce_kriging_maps.py --time-resolution $res --variables $($vars -join ' ')"
 
 # FREI — needs --months all and --score test
 foreach ($v in $vars) {
-#    Run-Step "FREI tune $v"  "python FREI/tune_frei.py --time-resolution $res $cap --months all --variable $v"
-#    Run-Step "FREI llocv $v" "python FREI/llocv_frei.py --time-resolution $res --score test --variable $v"
+    Run-Step "FREI tune $v"  "python FREI/tune_frei.py --time-resolution $res $cap --months all --variable $v"
+    Run-Step "FREI llocv $v" "python FREI/llocv_frei.py --time-resolution $res --score test --variable $v"
     # Run-Step "FREI produce $v" "python FREI/produce_frei_maps.py --time-resolution $res --variable $v"
 }
 
 # GAM — needs --months all and --score test
 foreach ($v in $vars) {
-#    Run-Step "GAM tune $v"  "python GAM/tune_gam.py --time-resolution $res $cap --months all --variable $v"
-#    Run-Step "GAM llocv $v" "python GAM/llocv_gam.py --time-resolution $res --score test --variable $v"
+    Run-Step "GAM tune $v"  "python GAM/tune_gam.py --time-resolution $res $cap --months all --variable $v"
+    Run-Step "GAM llocv $v" "python GAM/llocv_gam.py --time-resolution $res --score test --variable $v"
     # Run-Step "GAM produce $v" "python GAM/produce_gam_maps.py --time-resolution $res --variable $v"
 }
 
 # RFSI
-#Run-Step "RFSI tune"  "python RFSI/tune_pooled.py --time-resolution $res $cap --variables $($vars -join ' ')"
-#Run-Step "RFSI llocv" "python RFSI/llocv_pooled.py --time-resolution $res --variables $($vars -join ' ')"
+Run-Step "RFSI tune"  "python RFSI/tune_pooled.py --time-resolution $res $cap --variables $($vars -join ' ')"
+Run-Step "RFSI llocv" "python RFSI/llocv_pooled.py --time-resolution $res --variables $($vars -join ' ')"
 # Run-Step "RFSI produce" "python RFSI/produce_rfsi_maps.py --time-resolution $res --variables $($vars -join ' ')"
 
 # CNN — tune + train capped; LLOCV full test year
@@ -76,3 +88,7 @@ foreach ($v in $vars) {
 }
 
 Write-Host "`nDaily tune + LLOCV finished (maps still commented)." -ForegroundColor Green
+} finally {
+    Stop-Transcript
+    Write-Host "Log saved to: $logFile" -ForegroundColor Yellow
+}
