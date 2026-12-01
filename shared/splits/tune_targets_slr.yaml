@@ -1,309 +1,666 @@
 tune_targets:
-- Bad Ischl
-- Bad Vöslau
-- Bruck an der Mur
-- Chenau
-- Chiematte
-- Col des Mosses
-- Davos Stilli (SLF)
-- Deutschlandsberg
+- Aldersbach-Kramersepp Bayern
+- Alp Piänetsch
+- Alpetta
+- Ampfing Bayern
+- BALE-MULHOUSE
+- Balderschwang Bayern
+- Berchtesgaden Bayern
+- Berliner Hütte
+- Breitnau Baden-Württemberg
+- Burladingen-Hausen Baden-Württemberg
+- Bärgtälli
+- CHAMONIX
+- COL-DES-SAISIES
+- COLONNE
+- COMBLOUX
+- CROS GEORAND
+- Cassinello
+- Col du Chasseral
+- Deisenhofen, Kreis München Bayern
+- Dillingen/Donau-Fristingen Bayern
 - Disentis
-- Faschina
-- Feistritz ob Bleiburg
-- Flattnitz
-- Friesach
-- Fürstenfeld
-- Galzig
-- Grenchen
-- Hanengretji
-- Hintere Fundusalm
-- Hintertux
-- Kitzbühel
+- EPENOY
+- EVIAN SA
+- Eberfing Bayern
+- Ebersberg-Halbing Bayern
+- Fahy
+- Feldberg/Schwarzwald Baden-Württemberg
+- Fraxern
+- Freistadt
+- Gandegg
+- Geisenfeld-Engelbrechtsmünster Bayern
+- Gibidum
+- Gornergratsee
+- Gossenkölle
+- Gottfrieding Bayern
+- Graz Thalerhof Flughafen
+- Gschlössboden
+- Hohenpeißenberg Bayern
+- Imst-Obermarkter Alm
+- Jachenau-Tannern Bayern
+- Karlsbader Hütte
+- Kiefersfelden-Gach Bayern
+- Kötschach-Mauthen
+- LA MURE-ARGENS
+- LAVALDENS
+- LE TOUR
 - La Dôle
-- La Fuorcla
-- Lac des Vaux
+- Lai Verd
 - Landeck
-- Langen am Arlberg
-- Le Moléson
-- Lienz
-- Lumpegna Süd
-- Mallnitz
-- Marienbergalm
-- Obere Meiel
+- Leibnitz-Wagna
+- Leutasch-Kirchplatzl
+- Leutkirch-Herlazhofen Baden-Württemberg
+- Linz Hörsching Flughafen
+- MARLIEUX
+- MEYTHET
+- MOUTHE
+- Mallersdorf-Pfaffenberg-Oberlindhart Bayern
+- Mayrhofen
+- Mering (Bauhof) Bayern
+- Mittenwald-Buckelwiesen Bayern
+- Murtaröl
+- Neumarkt
+- Nual
+- Oberstdorf Bayern
+- Oetz
 - Oron
-- Orzival
-- Plaffeien
-- Rotschalp
-- Salzburg Flughafen
-- Schmidigen-Bidmeren
-- Seewli
-- Sibratsgfäll-Rindberg
+- Payerne
+- Primelod Hang
+- RISTOLAS
+- Raintalquelle
+- Reit im Winkl-Groißenbach Bayern
+- SEDERON
+- SIMARD
+- ST JEAN-ST-NICOLAS
+- ST-ANTHEME
+- ST-BARTHELEMY-V_SAPC
+- ST-CHRISTOPHE LA-GROTTE
+- ST-ETIENNE LUGDARES
+- ST-PIERRE-D'ENTREMONT
+- Saldenburg-Entschenreuth Bayern
+- Schwechat Flughafen
+- Schäftlarn-Kloster Schäftlarn Bayern
+- Schönbüel
+- Scuol
+- Siegenburg Bayern
+- Sigmarszell-Zeisertsweiler Bayern
+- Singen Baden-Württemberg
 - St.Jakob im Defereggental
-- Steinberg am Rofan
-- Tannheim
-- Vevey / Corseaux
-- Wädenswil
-- Zürich / Fluntern
+- Stolzalpe
+- Sulzberg
+- Tacherting-Spreit Bayern
+- Tittmoning Bayern
+- Ulm-Mähringen Baden-Württemberg
+- VAL THORENS_SAPC
+- VAUJANY
+- VILLAR LOUBIERE
+- Valetta
+- Waakirchen-Demmelberg Bayern
+- Walmendinger Horn
 donors_during_tune:
+- AGNIERES-EN-DEVOLUY
+- AIX EN PROVENCE
+- ALBERTVILLE
+- ALLOS_SAPC
+- ALPE-D'HUEZ
+- AMBERIEU
+- ANTIBES-GAROUPE
+- ANTRAIGUES
+- ARBENT
+- ARVIEUX
+- AUPS
+- AVIGNON
 - Aadorf / Tänikon
 - Abtenau
 - Ackernalm
 - Adelboden
+- Aholfing Bayern
 - Aigle
 - Allentsteig
+- Alp Calasa
 - Alpbach
-- Alpetta
 - Alpler Tor
 - Alplhütte
 - Altdorf
 - Altenrhein
+- Altheim, Kreis Biberach Baden-Württemberg
 - Altmünster
-- Ammerwald
+- Altomünster-Maisbrunn Bayern
+- Amerang-Pfaffing Bayern
 - Andelsbuch-Niedere
 - Anras
 - Arriach
 - Assling-Compedal
+- Attenkam Bayern
+- Augsburg Bayern
+- Aulendorf-Blönried Baden-Württemberg
+- Aying (Brauerei) Bayern
+- Aßling Bayern
+- BARCELONNETTE
+- BARNAS RAD
+- BARREME
+- BEAUFORT-SUR-DORON
+- BEC DE L AIGLE
+- BESANCON
+- BESSANS-CLIM
+- BEUIL-OBS
+- BLOYE
+- BONNEVILLE
+- BOURDEAUX
+- BOURG ST MAURICE
+- BOZEL
+- Bad Bleiberg
 - Bad Eisenkappel
+- Bad Ischl
 - Bad Radkersburg
+- Bad Vöslau
 - Basel / Binningen
-- Berliner Hütte
+- Berchtesgaden/Jenner Bayern
 - Bern / Zollikofen
-- Berwang
-- Biasca
-- Bischofshofen
+- Bernbeuren-Prachtsried Bayern
+- Biberach an der Riß-Bergerhausen Baden-Württemberg
+- Bissingen (Kläranlage) Bayern
 - Blatten, Lötschental
 - Boden
+- Bogen-Pfelling Bayern
 - Bortelsee
 - Brandberger Kolmhaus
 - Brandenberg
+- Brannenburg-Degerndorf Bayern
+- Breitenbrunn-Fürbuch Bayern
 - Brenner
+- Brentenjoch
+- Bruck an der Mur
+- Buchenbach Baden-Württemberg
+- Buchloe Bayern
 - Bullet / La Frétaz
 - Bärenfall
 - Bärentälli
-- Bärgtälli
-- Cassinello
+- Büchlberg-Tannöd Bayern
+- CAP CAMARAT
+- CARPENTRAS
+- CESSY
+- CHAMBERY-AIX
+- CHAMROUSSE
+- CHARQUEMONT
+- COGNA
+- COL DE ROSSATIERE
+- COL DE ROUSSET_SAPC
+- CONTAMINE-SUR- ARVE
+- COUBLEVIE
+- COULANS
+- CRANCOT
 - Cham
 - Chasseral
+- Chenau
+- Chiematte
+- Chieming Bayern
 - Château-d'Oex
 - Chüebodensee
-- Col du Chasseral
+- Col des Mosses
 - Combatzeline
-- Conny Alm
+- Culmatsch
+- DIVONNE ZA
+- DOLE
+- DORANS
+- Dachsberg-Wolpadingen Baden-Württemberg
 - Dachstein-Schladminger Gletscher
 - Damüls-Herte
-- Davos
-- Dellach
+- Dasing Bayern
+- Deggenhausertal-Azenweiler Baden-Württemberg
 - Delémont
-- Diedamskopf_automatisch
+- Deutschlandsberg
+- Diedorf/Schwaben-Biburg Bayern
+- Dietenheim Baden-Württemberg
+- Dießen/Ammersee-Dettenschwang Bayern
+- Donauwörth-Osterweiler Bayern
 - Donin du Jour
 - Dresdner Hütte
 - Döllach
+- EMBRUN
+- EVIAN
 - Ebnat-Kappel
+- Eggenfelden Bayern
+- Eging am See-Rohrbachholz Bayern
+- Ehingen-Kirchen Baden-Württemberg
+- Eichendorf Bayern
+- Eichstätt-Landershofen Bayern
+- Eisenbach Baden-Württemberg
 - Eisenstadt Nordost
-- Elsige
+- Elsendorf-Horneck Bayern
 - Engelberg
 - Engstligenalp
-- Fahy
+- Ettal-Linderhof Bayern
+- FLAINE_SAPC
+- FRAISANS
+- Fahrenzhausen Bayern
+- Falkenberg,Kr.Rottal-Inn Bayern
+- Faschina
+- Feilnbach,Bad Bayern
+- Feistritz ob Bleiburg
+- Feldkirchen-Westerham-Lenzmühle Bayern
 - Ferlach
-- Fieberbrunn-Reckmoos
+- Finning (Windachspeicher) Bayern
+- Finsing Bayern
 - Fisi
 - Fiss
 - Fitteren
-- Flüelapass
+- Flattnitz
+- Flesch
 - Fochsen
 - Fontane
 - Forchach
-- Fraxern
-- Freistadt
 - Fresach
 - Freschenhaus
 - Fribourg / Grangeneuve
+- Friedrichshafen-Unterraderach Baden-Württemberg
+- Friesach
 - Färmel
-- Gandegg
+- Fürstenfeld
+- Fürstenzell Bayern
+- GAILLARD
+- GLANDAGE_SAPC
+- GRAND'COMBE-CHATELEU_SAPC
+- GRENOBLE-ST GEOIRS
+- GRESSE
+- GROISY_SAPC
+- GUILLAUMES-OBS
+- Galzig
+- Gangkofen (Kläranlage) Bayern
+- Gargellen-Schafberg
+- Garmisch-Partenkirchen Bayern
+- Garmisch-Partenkirchen-Griesen Bayern
 - Gaschurn
 - Gatschiefer
-- Gaudeamushütte
 - Genève / Cointrin
-- Gibidum
-- Giltnasen
+- Geretsried (Feuerwehrschule) Bayern
+- Gilching Bayern
 - Gleisdorf
-- Gornergratsee
-- Gossenkölle
+- Gottmadingen Baden-Württemberg
 - Grand Cor
+- Grassau Bayern
 - Graz Straßgang
-- Graz Thalerhof Flughafen
-- Gries
+- Grenchen
 - Gries im Sellrain
 - Grimsel Hospiz
 - Gschletteregg
-- Gschlössboden
 - Guppen
 - Gösgen
+- Günzburg Bayern
+- Gütsch, Andermatt
+- Hagelstadt Bayern
 - Hahnenkamm-Reutte
 - Hahnenkamm-Sonnenrast
+- Haimhausen-Ottershausen Bayern
+- Halblech-Trauchgau Bayern
+- Hall bei Admont
+- Hanengretji
+- Hechingen Baden-Württemberg
+- Hermagor
+- Hermaringen-Allewind Baden-Württemberg
 - Hinterriß
+- Hintertux
 - Hochfilzen
+- Hohenthann Bayern
 - Holzgau
-- Homad
 - Hörnli
+- ISSANLAS
 - Ils Plauns
-- Imst-Obermarkter Alm
+- Immenstadt-Reute Bayern
+- Ingolstadt (Flussmeisterstelle) Bayern
 - Innsbruck-Seegrube
+- Inzell Bayern
+- Inzinger Alm-Kaserboden
 - Irdning-Gumpenstein
+- Irschenberg-Kasthub Bayern
+- Isen-Westach Bayern
 - Itramen
+- JONCHEREY
 - Jamtalhütte
 - Jenbach
+- Jettenbach Bayern
 - Johannestal
+- Jöchlspitze
+- KIFFIS
 - Kaisers
 - Kals
 - Kals-Figol
 - Kanzelhöhe
-- Karlsbader Hütte
+- Karerpass
+- Kaufbeuren-Oberbeuren Bayern
 - Kaunertal-Vergötschen
+- Kempten Bayern
 - Kernhof-St. Aegyd am Neuwalde
 - Kirchdorf in Tirol
+- Kitzbühel
+- Klippeneck Baden-Württemberg
 - Kloangruebes
+- Kohlgrub, Bad (Rosshof) Bayern
+- Konstanz Baden-Württemberg
 - Koppigen
 - Kornat
-- Kreuzweg
+- Kraftisried Bayern
+- Kreuth Bayern
 - Krimml
 - Krumbach
-- Kufstein
+- Krün Bayern
 - Köflach
 - Kölnbreinsperre
-- Kötschach-Mauthen
+- Kösching Bayern
+- LA BALME SUR CERDON_SAPC
+- LA BOISSAUDE ROCHEJEAN
+- LA NORMA_SAPC
+- LA PESSE
+- LA PLAGNE_SAPC
+- LA SOUCHE
+- LE BOUCHET_SAPC
+- LE FRASNOIS
+- LE LUC
+- LE MAS
+- LE PLENEY
+- LES CARROZ
+- LES FOURGS
+- LES ORRES
+- LESCHERAINES
+- LEVIER_SAPC
+- LUS L CROIX HTE
+- LYON TETE D'OR
+- LYON-BRON
+- LYON-ST EXUPERY
 - La Chaux-de-Fonds
-- Lai Verd
+- La Fuorcla
+- Lac des Vaux
+- Ladis-Neuegg
 - Landeggalm
-- Lanersbach
-- Laterns-Gapfohl
+- Langen am Arlberg
+- Langenenslingen-Ittenhausen Baden-Württemberg
 - Laucheren
-- Leibnitz-Wagna
+- Laufen/Obb.-Lebenau Bayern
+- Le Moléson
+- Leckfeldalm
+- Lenggries (Sylvenstein) Bayern
+- Lenzkirch-Ruhbühl Baden-Württemberg
 - Les Charbonnières
-- Les Collines
-- Linz Hörsching Flughafen
-- Loassattel
+- Lienz
 - Locarno / Monti
+- Lofer Ort
 - Loibl Tunnel
+- Loiching Bayern
 - Loz
+- Lumpegna Süd
 - Luzern
+- MACON
+- MAICHE
+- MARIGNANE
+- MAYRES
+- MAZAN ABBAYE RAD
+- MEDIERE
+- MIJOUX
+- MIMET
+- MONS
+- MONTCLAR_SAPC
+- MONTELIMAR
+- MONTMELIAN
+- MOTTE-MOLINES
+- MOULINET
+- Madrisa
+- Magadino / Cadenazzo
+- Maisach-Galgen Bayern
+- Malsburg-Marzell Baden-Württemberg
+- Mamming-Schneiderberg Bayern
+- Maria Waldrast
 - Mariazell/St.Sebastian Flugfeld
+- Marienbergalm
+- Marklkofen (Betriebsstelle Vilstalsee) Bayern
+- Marktoberdorf-Sulzschneid Bayern
+- Marktschellenberg Bayern
 - Marsens
 - Materdell
 - Mattighofen
-- Mayrhofen
+- Mehring, Kr. Altötting-Niederholz Bayern
+- Memmingen Bayern
+- Mengen-Ennetach Baden-Württemberg
+- Metten Bayern
+- Meßstetten-Appental Baden-Württemberg
+- Miesbach (Kläranlage) Bayern
+- Mindelheim Bayern
+- Mittelberg
 - Mittersill
+- Mondsee
+- Moos,Kr. Deggendorf-Maxmühle Bayern
 - Mooslandl
 - Motta Bianca
-- Murtaröl
 - Mutten
 - Mälliga
+- Mühldorf Bayern
 - Mühleberg
+- Müllheim Baden-Württemberg
+- München-Flughafen Bayern
+- München-Stadt Bayern
+- Münsingen-Apfelstetten Baden-Württemberg
+- NICE
+- NOVALAISE
+- NOVEL
+- Nandlstadt Bayern
 - Napf
+- Nassenfels Bayern
 - Nauders
 - Navis-Kerschbaumsiedlung
-- Nenzinger Himmel
-- Neumarkt
+- Neuburg/Kammel-Langenhaslach Bayern
+- Neuhausen ob Eck-Unterschwandorf Baden-Württemberg
+- Neumarkt-Sankt Veit Bayern
 - Neustift/Milders
 - Norderberg Alm
-- Nual
 - Nyon / Changins
+- ORANGE
+- ORNON
+- Oberammergau Bayern
+- Obere Firstalm/Schlierseer Berge Bayern
 - Oberer Stelligletscher
 - Obergurgl
+- Oberhaching-Laufzorn Bayern
 - Oberhaus Alm
-- Obertilliach
+- Oberreute Bayern
+- Oberschleißheim Bayern
 - Obervellach
-- Oetz
 - Ortstock Matt
+- Orzival
+- Osterhofen-Thundorf Bayern
 - Ottere
-- Payerne
+- Ottobeuren Bayern
+- Oy-Mittelberg-Petersthal Bayern
+- PEIRA CAVA
+- PELLAFOL-CHANEAUX
+- PERS JUSSY
+- PEYROLLES EN PROVENCE
+- PILAT GRAIX
+- PONTARLIER
+- PUY-ST-VINCENT
+- Pfarrkirchen Bayern
+- Pfullendorf Baden-Württemberg
 - Pian Grand
-- Piano del Simano
+- Piding Bayern
+- Pilsting-Bäckermühle Bayern
 - Piotta
 - Pitztaler Gletscher
-- Plang Bi
+- Plaffeien
+- Pleiskirchen Bayern
+- Pocking Bayern
+- Pointe de Toules
 - Porcaresc
+- Porta d'Es-cha
 - Porzehütte
 - Poschiavo / Robbia
 - Preda
 - Predanass
 - Preitenegg
+- Puoz Bass
 - Pülschezza
+- REVENTIN
 - Radstadt-Tandalier
-- Raintalquelle
+- Rain am Lech-Wallerdorf Bayern
+- Ramsau am Dachstein
 - Ravaischer Salaas
 - Reichersberg
+- Reimlingen Bayern
 - Reutte
+- Rheinfelden Baden-Württemberg
 - Ried im Innkreis
+- Riedenburg Bayern
+- Rosenheim Bayern
+- Rot an der Rot-Buch Baden-Württemberg
+- Rottweil Baden-Württemberg
+- Ruhpolding (Kläranlage) Bayern
+- Rupperslaui
 - Rünenberg
-- Saalbach
+- SAINT-ETIENNE
+- SAINT-VERAND
+- SALLANCHES
+- SAMOENS
+- SANCEY-LE-GRAND
+- SERVOZ
+- ST AUBAN
+- ST CHRISTOL
+- ST ETIENNE-BOUTHEON
+- ST ROMAN-DIOIS
+- ST SIGISMOND
+- ST-AGREVE RAD
+- ST-BAUDILLE
+- ST-CHAMOND-P
+- ST-DIDIER-BEAUJ
+- ST-MARCEL-LES-V-INRAE
+- ST-MARTIN DE BELLEVILLE
+- ST-MARTIN-DE-VESUBIE-OBS
+- ST-MICHEL DE MAURIENNE LE THYL
+- ST-SORLIN-EN-VA
+- ST-SORLIN-EN-VAL_DOUBLE
+- ST-SYMPHORIEN-C
+- STE MARIE CUINES
+- SUTRIEU
+- Salzburg Flughafen
 - Samedan
+- Samerberg-Geisenkam Bayern
 - Schaftäli
 - Schapleralpa
+- Scheyern Bayern
+- Schibe
+- Schlehdorf Bayern
 - Schlivèra
+- Schmidigen-Bidmeren
 - Schmirn
+- Schrobenhausen Bayern
 - Schröcken
+- Schwabmünchen Bayern
+- Schwangau-Horn (LfW) Bayern
 - Schwarzau im Freiwald
-- Schwechat Flughafen
+- Schwäbisch Gmünd-Weiler Baden-Württemberg
 - Schöckl
-- Schönbüel
-- Schönenbach
+- Schönau am Königssee Bayern
 - Schüpfheim
-- Scuol
 - Seckau
 - See im Paznaun
+- Seefeld
 - Seetal
+- Seewli
 - Seiser_Alm_Zallinger
-- Simplon-Dorf
+- Siegsdorf-Höll Bayern
+- Sigmaringen-Laiz Baden-Württemberg
+- Sillian
+- Simbach/Inn Bayern
 - Sion
 - Sonnblick
+- Sonthofen (Flussmeisterstelle) Bayern
 - Spiss
 - Spittal an der Drau
+- St.Anton am Arlberg
 - St.Michael im Lungau
 - St.Pölten Landhaus
 - St.Veit an der Glan
 - Stabio
+- Steinberg am Rofan
+- Steinkirchen-Hofstarring Bayern
+- Stockach Baden-Württemberg
+- Straubing Bayern
 - Sölden
 - Söll
+- TALLARD
+- TENCIN
+- TENDE-OBS
+- TERMIGNON-CLIM
+- Tannheim
+- Teisendorf-Babing Bayern
+- Teisendorf-Neukirchen (Wildberg) Bayern
 - Telfes im Stubai
+- Titlisboden
+- Todtmoos Baden-Württemberg
 - Tracuit
-- Triftchumme
+- Traunreut-Stein Bayern
 - Trigl
+- Trostberg Bayern
 - Trubelboden
 - Trüttlisbergpass
 - Tsanfleuron
 - Tschagguns
 - Tschitta
 - Türliboden
+- Tüßling Bayern
+- USINENS SA
 - Ulrichen
 - Umhausen
 - Unter Surettasee
+- Unterjoch Bayern
+- Utting-Achselschwang Bayern
+- VAL D'ISERE JOS
+- VALENSOLE
+- VALS-LES-BAINS
+- VAUVENARGUES
+- VERNOUX
+- VILLAR ST PANCRACE
+- VILLARD-DE-LANS
+- VILLENEUVE-D'AMONT
+- VOCANCE
 - Vairana
 - Val Miez
-- Valetta
+- Vevey / Corseaux
+- Vilgertshofen-Pflugdorf Bayern
 - Villach Stadt
 - Villars-Tiercelin
+- Villingen-Schwenningen Baden-Württemberg
+- Vilsbiburg Bayern
+- Vilsheim-Münchsdorf Bayern
 - Vorderstocken
 - Völkermarkt-Goldbrunnhof
-- Walmendinger Horn
-- Wanne
+- Waging am See Bayern
+- Walchsee-Kaiserwinkl
+- Wangen/Allgäu-Schwaderberg Baden-Württemberg
 - Warth
 - Wattener Lizum
+- Weihenstephan-Dürnast Bayern
+- Weiler-Simmerberg Bayern
 - Weitensfeld
+- Weißenhorn-Oberreichenbach Bayern
+- Wertingen Bayern
+- Wielenbach (Demollstr.) Bayern
 - Wien Donaufeld
 - Wien Hohe Warte
 - Wilde Krimml
 - Wildsee
 - Windischgarsten
+- Wurmannsquick-Egelsberg Bayern
+- Wutöschingen-Ofteringen Baden-Württemberg
+- Wädenswil
 - Ze Seewe
-- Zermatt
 - Zettersfeld
+- Zusmarshausen Bayern
 - Zürich / Affoltern
+- Zürich / Fluntern
 - Zürich / Kloten
-- Zürs-Hexenboden
+- Zürs
 - Zürs-Madloch
-n_tune_targets: 45
-n_donors_during_tune: 257
+- Ühlingen-Birkendorf Baden-Württemberg
+n_tune_targets: 99
+n_donors_during_tune: 560
 variable: slr
 fraction: 0.15
 seed: 43

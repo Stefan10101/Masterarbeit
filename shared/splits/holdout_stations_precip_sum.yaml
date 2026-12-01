@@ -11,6 +11,7 @@ held_out:
 - Anras
 - Arriach
 - Aschau
+- Asiago
 - Aspang
 - Assling-Compedal
 - BEUIL-OBS
@@ -30,7 +31,7 @@ held_out:
 - Chiematte
 - Chieming Bayern
 - Château-d'Oex
-- Cibara
+- Col Visentin
 - Cornalita
 - DIE
 - EMBRUN
@@ -59,10 +60,7 @@ held_out:
 - Hall bei Admont
 - Hintere Fundusalm
 - Hintermartell
-- Hirschenkogel
 - Hittisau
-- Hohe Wand/Hochkogelhaus
-- Immenstadt-Reute Bayern
 - Jachenau-Obernach Bayern
 - Jöchlspitze
 - KamniÅ¡ka Bistrica
@@ -92,11 +90,13 @@ held_out:
 - Monte Verlaldo
 - Mooslandl
 - Motta di Sotto
+- Muro
 - Mürzzuschlag
 - Namlos
 - Navis-Kerschbaumsiedlung
 - ORNON
 - Oberriet / Kriessern
+- Oberstdorf-Rohrmoos Bayern
 - Obertilliach
 - Oberwölz
 - PELLAFOL-CHANEAUX
@@ -104,22 +104,20 @@ held_out:
 - Padergnone
 - Perilla
 - Piano del Simano
-- Pila
 - Plang Bi
 - Pointe de Toules
 - Präbichl
 - Puoz Bass
 - Pülschezza
 - REMUZAT-SPC
-- REVIANO
 - RISTOLAS
 - ROCHEFORT-SAMSON_SAPC
 - Ravne na KoroÅ¡kem
 - Rein_in_Taufers
 - Reutte
 - Ried im Zillertal
-- Rif. Città di Vittorio Veneto - Monte Pizzoc
 - Ritten_Siffian
+- Riva del Garda - Varone
 - Rupperslaui
 - S. Antonio
 - S.Pietro di Barbozza
@@ -127,6 +125,7 @@ held_out:
 - ST CREPIN
 - ST JEAN D'ARVES_SAPC
 - ST-ALBAN DES HURTIERES
+- San Michele
 - Sarnthein
 - Schapleralpa
 - Schibe
@@ -136,6 +135,7 @@ held_out:
 - Schröcken
 - Schönau am Königssee Bayern
 - See im Paznaun
+- Semmering
 - Sibratsgfäll-Rindberg
 - Silbertal
 - Sondrio
@@ -151,6 +151,7 @@ held_out:
 - Telfs-Zimmerbergklamm
 - Thaurer Alm
 - Thun
+- Tonezza del Cimone
 - Trento Centro
 - Triftchumme
 - Trigl
@@ -158,9 +159,7 @@ held_out:
 - Ulten_Weißbrunn
 - VAL THORENS_SAPC
 - VILLAR ST PANCRACE
-- Val Lastaro
 - Val Maso / Contrada Pietra
-- Via Del Fort
 - Viale Fusinato
 - Waidring
 - Wanne
@@ -261,7 +260,6 @@ pool:
 - Arosa
 - Arzignano
 - Aschau-Stein Bayern
-- Asiago
 - Aspach
 - Attenkam Bayern
 - Auer
@@ -544,12 +542,12 @@ pool:
 - Chiemsee-Herrenchiemsee Bayern
 - Chur
 - Chüebodensee
+- Cibara
 - Cima Costalta
 - Cima Grappa
 - Cimetta
 - Codogno
 - Col Lonc
-- Col Visentin
 - Col des Mosses
 - Col du Chasseral
 - Col du Grand St-Bernard
@@ -847,9 +845,11 @@ pool:
 - Hinterhornbach/Österreich Tirol
 - Hinterriß
 - Hintertux
+- Hirschenkogel
 - Hochberg
 - Hochfilzen
 - Hochjoch
+- Hohe Wand/Hochkogelhaus
 - Hohenau
 - Hohenpeißenberg Bayern
 - Hohenthann Bayern
@@ -874,6 +874,7 @@ pool:
 - Ilanz
 - Ilirska Bistrica - Koseze
 - Ils Plauns
+- Immenstadt-Reute Bayern
 - Imst
 - Imst-Obermarkter Alm
 - Ingolstadt (Flussmeisterstelle) Bayern
@@ -1271,7 +1272,6 @@ pool:
 - Motta Bianca
 - Mottec
 - Murau
-- Muro
 - Murska Sobota
 - Murtaröl
 - Mussolente centro
@@ -1348,7 +1348,6 @@ pool:
 - Oberschleißheim Bayern
 - Oberstaufen-Thalkirchdorf Bayern
 - Oberstdorf Bayern
-- Oberstdorf-Rohrmoos Bayern
 - Obertauern
 - Obervellach
 - Obervintl
@@ -1533,7 +1532,6 @@ pool:
 - Rifugio Vodala
 - Rinn
 - Rione stazione
-- Riva del Garda - Varone
 - Rivalta di Torino
 - Rivoltella
 - Robbio
@@ -1681,7 +1679,6 @@ pool:
 - San Giovanni
 - San Giovanni Bianco
 - San Martino
-- San Michele
 - San Michele di Piave
 - San Nicolo' Trebbia
 - San Paolo Solbrito
@@ -1747,7 +1744,6 @@ pool:
 - Segl-Maria
 - Seibersdorf
 - Seiser_Alm_Zallinger
-- Semmering
 - Semonte
 - Semonzo
 - Seregno Centro
@@ -1857,7 +1853,6 @@ pool:
 - Todtmoos Baden-Württemberg
 - "Tolmin - VolÄ\x8De"
 - Tombolo
-- Tonezza del Cimone
 - Topol pri Medvodah
 - Torino - Madonna di Campagna (ITTS Carlo Grassi)
 - Tracuit
@@ -2108,8 +2103,8 @@ pool:
 - Å martno pri Slovenj Gradcu
 - Å½iri
 - Ühlingen-Birkendorf Baden-Württemberg
-n_held_out: 172
-n_pool: 1936
+n_held_out: 171
+n_pool: 1932
 variable: precip_sum
 fraction: 0.15
 seed: 42
