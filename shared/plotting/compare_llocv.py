@@ -95,12 +95,29 @@ def _annotate_scores(ax, obs, pred):
                       alpha=0.8, edgecolor="none"))
 
 
-def _hexbin(ax, x, y, cmap="viridis", gridsize=70):
-    """Density hexbin. Returns the HexbinCollection or None."""
+def _hexbin(ax, x, y, extent=None, cmap="viridis", gridsize=80):
+    """Density hexbin. Grid is built on the visible extent, not the full data range.
+
+    Without extent, hexbin sizes cells over the raw data range; clipping the
+    axes afterwards leaves a few huge cells in the window. A log colour scale
+    keeps the dense corner readable on zero-inflated variables.
+    """
+    from matplotlib.colors import LogNorm
     x, y = _finite(x, y)
     if x.size == 0:
         return None
-    return ax.hexbin(x, y, gridsize=gridsize, cmap=cmap, mincnt=1, linewidths=0)
+    kw = dict(gridsize=gridsize, cmap=cmap, mincnt=1, linewidths=0)
+    if extent is not None:
+        kw["extent"] = extent
+        # Only points inside the window contribute to the grid.
+        x0, x1, y0, y1 = extent
+        m = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        x, y = x[m], y[m]
+        if x.size == 0:
+            return None
+    # LogNorm needs a positive vmin; mincnt=1 already drops empty bins.
+    kw["norm"] = LogNorm(vmin=1)
+    return ax.hexbin(x, y, **kw)
 
 
 def _add_cbar(fig, hb, ax, label="Density of Points"):
@@ -112,27 +129,145 @@ def _add_cbar(fig, hb, ax, label="Density of Points"):
     cbar.ax.tick_params(labelsize=7)
 
 
-def _set_limits(ax, x, y, x_extra=None, y_extra=None, equal=False):
-    """Clip view to 1–99th percentile of the supplied values."""
-    xs = [np.asarray(x, float)]
-    ys = [np.asarray(y, float)]
-    if x_extra is not None:
-        xs.append(np.asarray(x_extra, float))
-    if y_extra is not None:
-        ys.append(np.asarray(y_extra, float))
-    x_all = np.concatenate(xs)
-    y_all = np.concatenate(ys)
-    xlim = _percentile_limits(x_all)
-    ylim = _percentile_limits(y_all)
-    if equal and xlim is not None and ylim is not None:
-        lo = min(xlim[0], ylim[0])
-        hi = max(xlim[1], ylim[1])
-        xlim = ylim = (lo, hi)
-    if xlim is not None:
-        ax.set_xlim(xlim)
-    if ylim is not None:
-        ax.set_ylim(ylim)
-    return xlim, ylim
+# Fixed physical axis limits for obs-vs-pred scatters.
+# Keyed by (family, time_resolution). Values chosen from the variable profile
+# (p90 + typical alpine extremes) so most points stay inside without the axis
+# being dominated by a few outliers.
+FIXED_AXES = {
+    # temperature (°C) — range is similar across resolutions
+    ("temp", "monthly"): (-25, 40),
+    ("temp", "weekly"): (-25, 40),
+    ("temp", "daily"): (-25, 40),
+    ("temp", "six_hourly"): (-25, 40),
+    # precipitation (mm)
+    ("precip", "monthly"): (0, 250),
+    ("precip", "weekly"): (0, 80),
+    ("precip", "daily"): (0, 40),
+    ("precip", "six_hourly"): (0, 12),
+    # wind (m/s)
+    ("wind", "monthly"): (0, 15),
+    ("wind", "weekly"): (0, 15),
+    ("wind", "daily"): (0, 18),
+    ("wind", "six_hourly"): (0, 20),
+    ("wind_max", "monthly"): (0, 40),
+    ("wind_max", "weekly"): (0, 30),
+    ("wind_max", "daily"): (0, 25),
+    ("wind_max", "six_hourly"): (0, 20),
+    # relative humidity (%)
+    ("rh", "monthly"): (0, 100),
+    ("rh", "weekly"): (0, 100),
+    ("rh", "daily"): (0, 100),
+    ("rh", "six_hourly"): (0, 100),
+    # snow height (cm)
+    ("snow", "monthly"): (0, 300),
+    ("snow", "weekly"): (0, 250),
+    ("snow", "daily"): (0, 200),
+    ("snow", "six_hourly"): (0, 200),
+    # solar radiation / related (W m-2 or similar units in the profile)
+    ("slr", "monthly"): (0, 80),
+    ("slr", "weekly"): (0, 80),
+    ("slr", "daily"): (0, 70),
+    ("slr", "six_hourly"): (0, 60),
+    # snow water equivalent (mm)
+    ("swe", "monthly"): (0, 500),
+    ("swe", "weekly"): (0, 400),
+    ("swe", "daily"): (0, 400),
+    ("swe", "six_hourly"): (0, 400),
+}
+
+# Residual y-limits (pred - obs). Tighter than the value span so the bulk is readable.
+FIXED_RESIDUAL = {
+    ("temp", "monthly"): (-8, 8),
+    ("temp", "weekly"): (-8, 8),
+    ("temp", "daily"): (-10, 10),
+    ("temp", "six_hourly"): (-10, 10),
+    ("precip", "monthly"): (-80, 80),
+    ("precip", "weekly"): (-40, 40),
+    ("precip", "daily"): (-20, 20),
+    ("precip", "six_hourly"): (-8, 8),
+    ("wind", "monthly"): (-5, 5),
+    ("wind", "weekly"): (-5, 5),
+    ("wind", "daily"): (-6, 6),
+    ("wind", "six_hourly"): (-6, 6),
+    ("wind_max", "monthly"): (-15, 15),
+    ("wind_max", "weekly"): (-12, 12),
+    ("wind_max", "daily"): (-10, 10),
+    ("wind_max", "six_hourly"): (-8, 8),
+    ("rh", "monthly"): (-20, 20),
+    ("rh", "weekly"): (-25, 25),
+    ("rh", "daily"): (-30, 30),
+    ("rh", "six_hourly"): (-30, 30),
+    ("snow", "monthly"): (-60, 60),
+    ("snow", "weekly"): (-50, 50),
+    ("snow", "daily"): (-40, 40),
+    ("snow", "six_hourly"): (-40, 40),
+    ("slr", "monthly"): (-20, 20),
+    ("slr", "weekly"): (-20, 20),
+    ("slr", "daily"): (-15, 15),
+    ("slr", "six_hourly"): (-15, 15),
+    ("swe", "monthly"): (-100, 100),
+    ("swe", "weekly"): (-80, 80),
+    ("swe", "daily"): (-80, 80),
+    ("swe", "six_hourly"): (-80, 80),
+}
+
+
+def _axis_family(var: str) -> str:
+    v = var.lower()
+    if v.startswith("temp"):
+        return "temp"
+    if v.startswith("precip"):
+        return "precip"
+    if v.startswith("wind_max"):
+        return "wind_max"
+    if v.startswith("wind"):
+        return "wind"
+    if v.startswith("rh"):
+        return "rh"
+    if v.startswith("snow"):
+        return "snow"
+    if v.startswith("slr"):
+        return "slr"
+    if v.startswith("swe"):
+        return "swe"
+    return ""
+
+
+def _fixed_limits(var: str, time_res: str):
+    """Return (lo, hi) for obs-vs-pred axes, or None if unknown."""
+    fam = _axis_family(var)
+    key = (fam, time_res.lower())
+    if key in FIXED_AXES:
+        return FIXED_AXES[key]
+    # fallback: same family, any resolution
+    for (f, _), lim in FIXED_AXES.items():
+        if f == fam:
+            return lim
+    return None
+
+
+def _fixed_residual(var: str, time_res: str):
+    """Return (lo, hi) for residual axes, or None."""
+    fam = _axis_family(var)
+    key = (fam, time_res.lower())
+    if key in FIXED_RESIDUAL:
+        return FIXED_RESIDUAL[key]
+    for (f, _), lim in FIXED_RESIDUAL.items():
+        if f == fam:
+            return lim
+    return None
+
+
+def _apply_fixed(ax, var: str, time_res: str, equal: bool = True):
+    """Set fixed physical limits. Returns (lo, hi) or None."""
+    lim = _fixed_limits(var, time_res)
+    if lim is None:
+        return None
+    lo, hi = lim
+    ax.set_xlim(lo, hi)
+    if equal:
+        ax.set_ylim(lo, hi)
+    return lim
 
 
 def compute_metrics(obs, pred) -> dict:
@@ -406,6 +541,7 @@ def plot_taylor(df: pd.DataFrame, split: str, title: str, out: Path):
 
 
 def plot_skill(tab: pd.DataFrame, ref: str, split: str, title: str, out: Path):
+    """Skill score 1 - MSE / MSE_ref against a baseline method."""
     sub = tab[(tab["subset"] == "all") & (tab["split"] == split)]
     if sub.empty:
         sub = tab[(tab["subset"] == "all") & (tab["split"] == "all")]
@@ -427,6 +563,71 @@ def plot_skill(tab: pd.DataFrame, ref: str, split: str, title: str, out: Path):
     ax.set_ylabel(f"1 - MSE / MSE_{ref}")
     ax.set_title(title)
     ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(out, dpi=160)
+    plt.close(fig)
+
+
+def plot_roc(df, split, var, time_res, out: Path, title: str):
+    """ROC curves for wet/dry occurrence (precip/snow) or for values above the median (other variables).
+
+    One curve per method. Pure numpy implementation (no sklearn).
+    """
+    part = _split(df, split)
+    if part.empty or "observed" not in part.columns:
+        return
+    is_wet = var.lower().startswith("precip") or var.lower().startswith("snow")
+    if is_wet:
+        trace = get_trace(var, time_res) if get_trace else 0.1
+        if trace is None:
+            trace = 0.1
+        event = lambda o: o >= trace
+        xlabel = f"false alarm rate (trace={trace})"
+    else:
+        med = float(np.nanmedian(part["observed"]))
+        event = lambda o: o >= med
+        xlabel = f"false alarm rate (threshold=median {med:.2f})"
+
+    def _roc(y_true, scores):
+        # Sort by descending score
+        order = np.argsort(-scores)
+        y = y_true[order]
+        n_pos = y.sum()
+        n_neg = len(y) - n_pos
+        if n_pos == 0 or n_neg == 0:
+            return None, None, np.nan
+        tpr = np.cumsum(y) / n_pos
+        fpr = np.cumsum(1 - y) / n_neg
+        # prepend (0,0)
+        tpr = np.concatenate([[0], tpr])
+        fpr = np.concatenate([[0], fpr])
+        # np.trapz removed in NumPy 2.0; trapezoid is the replacement.
+        trap = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+        auc_val = float(trap(tpr, fpr))
+        return fpr, tpr, auc_val
+
+    fig, ax = plt.subplots(figsize=(6.0, 5.5))
+    ax.plot([0, 1], [0, 1], "k--", lw=0.7, label="random")
+    for method, g in part.groupby("method"):
+        o, p = _finite(g.observed, g.predicted)
+        if o.size < 10:
+            continue
+        y_true = event(o).astype(int)
+        if y_true.min() == y_true.max():
+            continue
+        fpr, tpr, auc_val = _roc(y_true, p)
+        if fpr is None:
+            continue
+        ax.plot(fpr, tpr, lw=1.4, color=_color(method),
+                label=f"{method} (AUC={auc_val:.3f})")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("hit rate")
+    ax.set_title(title)
+    ax.legend(fontsize=7, frameon=False, loc="lower right")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_aspect("equal", adjustable="box")
+    ax.grid(alpha=0.3)
     fig.tight_layout()
     fig.savefig(out, dpi=160)
     plt.close(fig)
@@ -484,7 +685,8 @@ def plot_station_box(df: pd.DataFrame, split: str, title: str, out: Path):
     plt.close(fig)
 
 
-def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path):
+def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path,
+                      var: str = "", time_res: str = ""):
     part = df[df["split"] == split] if split != "all" else df
     methods = list(dict.fromkeys(part["method"]))
     n = len(methods)
@@ -499,10 +701,13 @@ def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path):
         if xo.size == 0:
             ax.axis("off")
             continue
-        hb = _hexbin(ax, xo, yp)
-        xlim, _ = _set_limits(ax, xo, yp, equal=True)
-        if xlim is not None:
-            ax.plot(xlim, xlim, "r--", lw=1.0, zorder=3)
+        lim = _fixed_limits(var, time_res)
+        extent = (lim[0], lim[1], lim[0], lim[1]) if lim is not None else None
+        hb = _hexbin(ax, xo, yp, extent=extent)
+        if lim is not None:
+            ax.set_xlim(lim)
+            ax.set_ylim(lim)
+            ax.plot(lim, lim, "r--", lw=1.0, zorder=3)
         _annotate_scores(ax, xo, yp)
         ax.set_title(method)
         ax.set_xlabel("observed")
@@ -727,7 +932,8 @@ def plot_wet_bars(tab: pd.DataFrame, split: str, title: str, out: Path):
     plot_bars(tab, "all", split, metrics, title, out)
 
 
-def plot_best_vs_idw(df, split, best, out: Path, title: str):
+def plot_best_vs_idw(df, split, best, out: Path, title: str,
+                     var: str = "", time_res: str = ""):
     part = _split(df, split)
     fig, axes = plt.subplots(1, 2, figsize=(11.0, 5.0), squeeze=False)
     panels = [("IDW", part[part["method"] == "IDW"]), (best, part[part["method"] == best])]
@@ -739,10 +945,13 @@ def plot_best_vs_idw(df, split, best, out: Path, title: str):
         if xo.size == 0:
             ax.axis("off")
             continue
-        hb = _hexbin(ax, xo, yp)
-        xlim, _ = _set_limits(ax, xo, yp, equal=True)
-        if xlim is not None:
-            ax.plot(xlim, xlim, "r--", lw=1.0, zorder=3)
+        lim = _fixed_limits(var, time_res)
+        extent = (lim[0], lim[1], lim[0], lim[1]) if lim is not None else None
+        hb = _hexbin(ax, xo, yp, extent=extent)
+        if lim is not None:
+            ax.set_xlim(lim)
+            ax.set_ylim(lim)
+            ax.plot(lim, lim, "r--", lw=1.0, zorder=3)
         _annotate_scores(ax, xo, yp)
         ax.set_title(name)
         ax.set_xlabel("observed")
@@ -755,14 +964,16 @@ def plot_best_vs_idw(df, split, best, out: Path, title: str):
     plt.close(fig)
 
 
-def plot_residual_hist_vs(df, split, ref, out: Path, title: str):
-    """One residual histogram per method (method vs ref), x-axis clipped to 1–99th percentile."""
+def plot_residual_hist_vs(df, split, ref, out: Path, title: str,
+                          var: str = "", time_res: str = ""):
+    """One residual histogram per method (method vs ref), x-axis fixed to residual limits."""
     part = _split(df, split)
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
     if not methods or part[part["method"] == ref].empty:
         return
     ref_r = (part.loc[part["method"] == ref, "predicted"] - part.loc[part["method"] == ref, "observed"]).to_numpy()
     ref_r = ref_r[np.isfinite(ref_r)]
+    res_lim = _fixed_residual(var, time_res)
     for method in methods:
         g = part[part["method"] == method]
         res = (g.predicted - g.observed).to_numpy()
@@ -770,14 +981,14 @@ def plot_residual_hist_vs(df, split, ref, out: Path, title: str):
         if res.size == 0 or ref_r.size == 0:
             continue
         fig, ax = plt.subplots(figsize=(5.2, 4.0))
-        combined = np.concatenate([ref_r, res])
-        xlim = _percentile_limits(combined, lo=1.0, hi=99.0, pad=0.06)
-        bins = 50
-        ax.hist(ref_r, bins=bins, density=True, alpha=0.45, color="#7f7f7f", label=ref)
-        ax.hist(res, bins=bins, density=True, alpha=0.55, color=_color(method), label=method)
+        bins = 60
+        ax.hist(ref_r, bins=bins, density=True, alpha=0.45, color="#7f7f7f", label=ref,
+                range=res_lim)
+        ax.hist(res, bins=bins, density=True, alpha=0.55, color=_color(method), label=method,
+                range=res_lim)
         ax.axvline(0, color="k", lw=0.7, ls="--")
-        if xlim is not None:
-            ax.set_xlim(xlim)
+        if res_lim is not None:
+            ax.set_xlim(res_lim)
         ax.set_title(f"{title} | {method}")
         ax.set_xlabel("residual")
         ax.set_ylabel("density")
@@ -789,13 +1000,16 @@ def plot_residual_hist_vs(df, split, ref, out: Path, title: str):
         plt.close(fig)
 
 
-def plot_residual_vs_obs(df, split, ref, out: Path, title: str):
+def plot_residual_vs_obs(df, split, ref, out: Path, title: str,
+                         var: str = "", time_res: str = ""):
     """One side-by-side hexbin file per method (method | ref)."""
     part = _split(df, split)
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
     if not methods:
         return
     ref_g = part[part["method"] == ref]
+    lim = _fixed_limits(var, time_res)
+    res_lim = _fixed_residual(var, time_res)
     for method in methods:
         g = part[part["method"] == method]
         fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.6), squeeze=False)
@@ -808,8 +1022,14 @@ def plot_residual_vs_obs(df, split, ref, out: Path, title: str):
             if xo.size == 0:
                 ax.axis("off")
                 continue
-            hb = _hexbin(ax, xo, res)
-            _set_limits(ax, xo, res, equal=False)
+            extent = None
+            if lim is not None and res_lim is not None:
+                extent = (lim[0], lim[1], res_lim[0], res_lim[1])
+            hb = _hexbin(ax, xo, res, extent=extent)
+            if lim is not None:
+                ax.set_xlim(lim)
+            if res_lim is not None:
+                ax.set_ylim(res_lim)
             ax.axhline(0, color="k", lw=0.7, ls="--", zorder=3)
             _annotate_scores(ax, gg.observed, gg.predicted)
             ax.set_title(name)
@@ -823,7 +1043,8 @@ def plot_residual_vs_obs(df, split, ref, out: Path, title: str):
         plt.close(fig)
 
 
-def plot_scatter_vs(df, split, ref, out: Path, title: str):
+def plot_scatter_vs(df, split, ref, out: Path, title: str,
+                    var: str = "", time_res: str = ""):
     """One side-by-side hexbin file per method (method | ref)."""
     part = _split(df, split)
     methods = [m for m in dict.fromkeys(part["method"]) if m != ref]
@@ -842,10 +1063,13 @@ def plot_scatter_vs(df, split, ref, out: Path, title: str):
             if xo.size == 0:
                 ax.axis("off")
                 continue
-            hb = _hexbin(ax, xo, yp)
-            xlim, _ = _set_limits(ax, xo, yp, equal=True)
-            if xlim is not None:
-                ax.plot(xlim, xlim, "r--", lw=1.0, zorder=3)
+            lim = _fixed_limits(var, time_res)
+            extent = (lim[0], lim[1], lim[0], lim[1]) if lim is not None else None
+            hb = _hexbin(ax, xo, yp, extent=extent)
+            if lim is not None:
+                ax.set_xlim(lim)
+                ax.set_ylim(lim)
+                ax.plot(lim, lim, "r--", lw=1.0, zorder=3)
             _annotate_scores(ax, xo, yp)
             ax.set_title(name)
             ax.set_xlabel("observed")
@@ -933,7 +1157,8 @@ def plot_elev_curve(df, split, title, out: Path):
     plt.close(fig)
 
 
-def plot_residual_vs_elev(df, split, ref, out: Path, title: str):
+def plot_residual_vs_elev(df, split, ref, out: Path, title: str,
+                          var: str = "", time_res: str = ""):
     """One side-by-side hexbin file per method (method | ref)."""
     part = _split(df, split)
     if "elev" not in part.columns or not part["elev"].notna().any():
@@ -942,6 +1167,8 @@ def plot_residual_vs_elev(df, split, ref, out: Path, title: str):
     if not methods:
         return
     ref_g = part[part["method"] == ref]
+    lim = _fixed_limits(var, time_res)
+    res_lim = _fixed_residual(var, time_res)
     for method in methods:
         g = part[part["method"] == method]
         fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.6), squeeze=False)
@@ -954,8 +1181,12 @@ def plot_residual_vs_elev(df, split, ref, out: Path, title: str):
             if xe.size == 0:
                 ax.axis("off")
                 continue
-            hb = _hexbin(ax, xe, res)
-            _set_limits(ax, xe, res, equal=False)
+            # Elevation stays data-driven; residual uses a fixed window.
+            e0, e1 = float(np.nanmin(xe)), float(np.nanmax(xe))
+            extent = (e0, e1, res_lim[0], res_lim[1]) if res_lim is not None else None
+            hb = _hexbin(ax, xe, res, extent=extent)
+            if res_lim is not None:
+                ax.set_ylim(res_lim)
             ax.axhline(0, color="k", lw=0.7, ls="--", zorder=3)
             _annotate_scores(ax, gg.observed, gg.predicted)
             ax.set_title(name)
@@ -1222,7 +1453,7 @@ def plot_binned_residual(df, split, ref, out: Path, title: str):
     plt.close(fig)
 
 
-def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str):
+def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str, time_res: str = ""):
     """Model-specific diagnostics: method against IDW."""
     if method == "IDW":
         return
@@ -1232,11 +1463,11 @@ def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str):
     if sub[sub["method"] == method].empty or sub[sub["method"] == "IDW"].empty:
         return
     plot_residual_hist_vs(sub, split, "IDW", out_dir / "residual_hist_vs_idw.png",
-                          f"{var} residual | {method} vs IDW")
+                          f"{var} residual | {method} vs IDW", var=var, time_res=time_res)
     plot_scatter_vs(sub, split, "IDW", out_dir / "scatter_vs_idw.png",
-                    f"{var} obs-pred | {method} vs IDW")
+                    f"{var} obs-pred | {method} vs IDW", var=var, time_res=time_res)
     plot_residual_vs_obs(sub, split, "IDW", out_dir / "residual_vs_obs_idw.png",
-                         f"{var} residual vs obs | {method} vs IDW")
+                         f"{var} residual vs obs | {method} vs IDW", var=var, time_res=time_res)
     plot_by_calendar_month(sub, split, "me", f"{var} ME by month | {method} vs IDW",
                            out_dir / "me_by_month_vs_idw.png")
     if "elev" in sub.columns:
@@ -1249,8 +1480,13 @@ def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str):
 
 
 
-def plot_station_timeseries(df, split, method, var, out_dir: Path, n_best: int = 20, n_worst: int = 5):
-    """Observed vs predicted time series for the n_best best and n_worst worst stations by RMSE."""
+def plot_station_timeseries(df, split, method, var, out_dir: Path,
+                            n_best: int = 25, n_worst: int = 25, time_res: str = "monthly"):
+    """Observed vs predicted time series for the n_best best and n_worst worst stations by RMSE.
+
+    X-axis ticks are thinned so labels stay readable.
+    Line segments longer than two timesteps are broken (missing data is not connected).
+    """
     part = _split(df, split)
     g = part[part["method"] == method]
     if g.empty:
@@ -1268,20 +1504,66 @@ def plot_station_timeseries(df, split, method, var, out_dir: Path, n_best: int =
     worst = [s for _, s in scores[-n_worst:]]
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    def _break_gaps(gs, max_gap_steps=2):
+        """Return list of (time, values) segments. Break when gap > max_gap_steps."""
+        gs = gs.sort_values("time")
+        if gs.empty:
+            return []
+        t = gs["time"].to_numpy()
+        # expected step in days
+        step_days = {"monthly": 31, "weekly": 8, "daily": 2, "six_hourly": 0.3}.get(time_res, 31)
+        max_gap = pd.Timedelta(days=step_days * max_gap_steps)
+        segments = []
+        start = 0
+        for i in range(1, len(t)):
+            if pd.Timestamp(t[i]) - pd.Timestamp(t[i - 1]) > max_gap:
+                segments.append(gs.iloc[start:i])
+                start = i
+        segments.append(gs.iloc[start:])
+        return segments
+
+    def _style_xticks(ax, times):
+        if times.empty:
+            return
+        tmin, tmax = times.min(), times.max()
+        if time_res == "monthly":
+            ticks = pd.date_range(tmin.replace(day=1), tmax, freq="MS")
+            ax.set_xticks(ticks)
+            labels = [t.strftime("%b") if i % 2 == 0 else "" for i, t in enumerate(ticks)]
+            ax.set_xticklabels(labels, fontsize=6, rotation=45, ha="right")
+        elif time_res == "weekly":
+            ticks = pd.date_range(tmin, tmax, freq="2W")
+            ax.set_xticks(ticks)
+            ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
+        elif time_res == "daily":
+            ticks = pd.date_range(tmin, tmax, freq="MS")
+            ax.set_xticks(ticks)
+            labels = [t.strftime("%b") if i % 2 == 0 else "" for i, t in enumerate(ticks)]
+            ax.set_xticklabels(labels, fontsize=6, rotation=45, ha="right")
+        else:  # six_hourly
+            ticks = pd.date_range(tmin, tmax, freq="W")
+            ax.set_xticks(ticks)
+            ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
+
     def _plot_group(stations, tag, ncols=5):
         n = len(stations)
         if n == 0:
             return
         nrows = (n + ncols - 1) // ncols
-        fig, axes = plt.subplots(nrows, ncols, figsize=(3.2 * ncols, 2.4 * nrows), sharex=False, squeeze=False)
+        fig, axes = plt.subplots(nrows, ncols, figsize=(3.4 * ncols, 2.6 * nrows), sharex=False, squeeze=False)
         for i, sta in enumerate(stations):
             r, c = divmod(i, ncols)
             ax = axes[r, c]
             gs = g[g["station_name"] == sta].sort_values("time")
-            ax.plot(gs["time"], gs["observed"], color="black", lw=1.0, label="observed")
-            ax.plot(gs["time"], gs["predicted"], color=_color(method), lw=1.0, label="predicted")
+            segs = _break_gaps(gs)
+            for seg in segs:
+                ax.plot(seg["time"], seg["observed"], color="black", lw=1.0, label="observed" if seg is segs[0] else None)
+                ax.plot(seg["time"], seg["predicted"], color=_color(method), lw=1.0, label="predicted" if seg is segs[0] else None)
             rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
-            ax.set_title(f"{tag} {i+1}: {sta}\nRMSE={rmse:.2f}", fontsize=8)
+            # Drop control characters that DejaVu cannot render.
+            label = "".join(ch if ord(ch) >= 32 else " " for ch in str(sta))
+            ax.set_title(f"{tag} {i+1}: {label}\nRMSE={rmse:.2f}", fontsize=8)
+            _style_xticks(ax, gs["time"])
             ax.tick_params(labelsize=7)
             if c == 0:
                 ax.set_ylabel(tag)
@@ -1347,8 +1629,12 @@ def main():
         plot_taylor(df, split, f"Taylor | {var} | {split}", out / f"{split}_taylor.png")
         ref = args.ref if args.ref in set(df["method"]) else df["method"].iloc[0]
         plot_skill(tab, ref, split, f"Skill vs {ref} | {var} | {split}", out / f"{split}_skill_vs_{ref}.png")
+        plot_roc(df, split, var, time_res,
+                 out / f"{split}_roc_vs_idw.png",
+                 f"ROC vs IDW | {var} | {split}")
         plot_station_box(df, split, f"Station RMSE | {var} | {split}", out / f"{split}_station_rmse_box.png")
-        plot_scatter_grid(df, split, f"Obs vs pred | {var} | {split}", out / f"{split}_scatter.png")
+        plot_scatter_grid(df, split, f"Obs vs pred | {var} | {split}", out / f"{split}_scatter.png",
+                          var=var, time_res=time_res)
         plot_monthly_rmse(df, split, f"Monthly RMSE | {var} | {split}", out / f"{split}_monthly_rmse.png")
 
         # Variable-specific expansions: reference is the best method on this variable.
@@ -1358,15 +1644,15 @@ def main():
             plot_wet_bars(tab, split, f"{var} wet scores | {split}", out / f"{split}_wet_bars.png")
         if best:
             plot_best_vs_idw(df, split, best, out / f"{split}_best_vs_idw.png",
-                             f"{var} best ({best}) vs IDW")
+                             f"{var} best ({best}) vs IDW", var=var, time_res=time_res)
             plot_residual_hist_vs(df, split, best, out / f"{split}_residual_hist_vs_best.png",
-                                  f"{var} residual vs best ({best})")
+                                  f"{var} residual vs best ({best})", var=var, time_res=time_res)
             plot_residual_vs_obs(df, split, best, out / f"{split}_residual_vs_obs_best.png",
-                                 f"{var} residual vs obs | best={best}")
+                                 f"{var} residual vs obs | best={best}", var=var, time_res=time_res)
             plot_scatter_vs(df, split, best, out / f"{split}_scatter_vs_best.png",
-                            f"{var} obs-pred vs best ({best})")
+                            f"{var} obs-pred vs best ({best})", var=var, time_res=time_res)
             plot_residual_vs_elev(df, split, best, out / f"{split}_residual_vs_elev_best.png",
-                                  f"{var} residual vs elev | best={best}")
+                                  f"{var} residual vs elev | best={best}", var=var, time_res=time_res)
             plot_binned_residual(df, split, best, out / f"{split}_residual_by_region_vs_best.png",
                                  f"{var} residual by region | best={best}")
         plot_by_calendar_month(df, split, "rmse", f"{var} RMSE by month", out / f"{split}_rmse_by_month.png")
@@ -1380,8 +1666,9 @@ def main():
 
         # Model-specific diagnostics: each method against IDW.
         for method in methods:
-            plot_method_vs_idw_set(df, split, method, out / "by_method" / method, var)
-            plot_station_timeseries(df, split, method, var, out / "by_method" / method)
+            plot_method_vs_idw_set(df, split, method, out / "by_method" / method, var, time_res=time_res)
+            plot_station_timeseries(df, split, method, var, out / "by_method" / method,
+                                    time_res=time_res)
 
         # Rankings and subset tables.
         rank_rows = []

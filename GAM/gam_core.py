@@ -50,13 +50,15 @@ class GAMConfig:
 
 def two_step_var(var: str) -> bool:
     v = var.lower()
-    return v.startswith("precip") or v.startswith("snow")
+    return v.startswith("precip") or v.startswith("snow") or v.startswith("slr")
 
 
 def clip_var(var: str, pred: np.ndarray) -> np.ndarray:
     v = str(var).lower()
     out = np.asarray(pred, dtype=np.float64)
-    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind"):
+    if v.startswith("slr"):
+        return np.clip(out, 0.0, 60.0)
+    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind") or v.startswith("swe"):
         return np.maximum(out, 0.0)
     if v.startswith("rh"):
         return np.clip(out, 0.0, 100.0)
@@ -512,6 +514,8 @@ class GAMInterpolator:
                      tpi=None, tpi_q=None, ridge=None, ridge_q=None,
                      region=None, region_q=None):
         if self.cfg.two_step and two_step_var(var):
+            if str(var).lower().startswith("slr"):
+                self.cfg.log_amount = False
             # Elevation bins so the occurrence and amount models see that
             # low bins are dry and high bins hold the mass (snow and precip).
             eb = elev_bin(elev)

@@ -57,7 +57,7 @@ class FreiConfig:
 
 def two_step_var(var: str) -> bool:
     v = var.lower()
-    return v.startswith("precip") or v.startswith("snow")
+    return v.startswith("precip") or v.startswith("snow") or v.startswith("slr")
 
 
 def uses_profile(var: str) -> bool:
@@ -67,7 +67,9 @@ def uses_profile(var: str) -> bool:
 def clip_var(var: str, pred: np.ndarray) -> np.ndarray:
     v = var.lower()
     out = np.asarray(pred, dtype=np.float64)
-    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind"):
+    if v.startswith("slr"):
+        return np.clip(out, 0.0, 60.0)
+    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind") or v.startswith("swe"):
         return np.maximum(out, 0.0)
     if v.startswith("rh"):
         return np.clip(out, 0.0, 100.0)
@@ -395,6 +397,8 @@ class FreiInterpolator:
         zq = np.asarray(zq, float)
 
         if self.cfg.two_step and two_step_var(var):
+            if str(var).lower().startswith("slr"):
+                self.cfg.log_amount = False
             hat, info = self._two_step(x, y, z, t, xq, yq, zq, var)
             return clip_var(var, hat), info
 

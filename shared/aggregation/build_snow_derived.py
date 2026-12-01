@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Compute slr / swe / snow_density and merge into Source/aggregated parquet.
 
-SLR: rolling 6 h net HS change / P on QC 30-min masters. Event iff
-HN>=2 cm and P>=1 mm. Every resolution gets slr / slr_min / slr_max.
-6 h and half-hourly: the 6 h value (min = max = mean).
-Daily / weekly / monthly: mean / min / max of the 6 h events in the period.
+SLR: fixed 24 h net HS change / P ending at 06 UTC on QC 30-min masters.
+Event iff HN>=4 cm and P>=2 mm. Evaluable non-event = 0. Every resolution
+gets slr / slr_min / slr_max.
+Six-hourly and half-hourly: the daily value (min = max = mean).
+Daily / weekly / monthly: the daily value, or mean / min / max of the daily
+events in the period.
 
 SWE/density: ΔSNOW on daily snow_mean (cm), Alpine nixmass parameters.
 Every resolution gets swe / swe_min / swe_max.
@@ -38,7 +40,7 @@ from paths import (  # noqa: E402
     get_raw_data_dir,
 )
 from shared.snowpack.deltasnow import deltasnow_daily_cm  # noqa: E402
-from shared.snowpack.slr import daily_slr_mean, slr_from_half_hourly  # noqa: E402
+from shared.snowpack.slr import daily_slr, slr_from_half_hourly  # noqa: E402
 from shared.time_res import TIME_RESOLUTIONS  # noqa: E402
 
 DERIVED_COLS = ("slr", "slr_min", "slr_max", "swe", "swe_min", "swe_max", "snow_density")
@@ -47,27 +49,22 @@ P_COL = "precipitation"
 
 
 
-def _slr_one(task: tuple) -> tuple[str, pd.DataFrame, pd.DataFrame]:
-    """One station. Returns (name, hh, daily). Empty frames if unusable."""
+def _slr_one(task: tuple) -> tuple[str, pd.DataFrame]:
+    """One station. Returns (name, daily). Empty frame if unusable."""
     path, name = task
     try:
         df = load_qc_station(Path(path))
         if df.empty or HS_COL not in df.columns or P_COL not in df.columns:
-            return name, pd.DataFrame(), pd.DataFrame()
+            return name, pd.DataFrame()
         if df[HS_COL].notna().sum() == 0 or df[P_COL].notna().sum() == 0:
-            return name, pd.DataFrame(), pd.DataFrame()
-        hh, day = slr_for_station(df)
-        if not hh.empty:
-            hh = hh.rename(columns={"time": "timestamp"})
-            hh = hh.dropna(subset=["slr"])          # events only
-            if not hh.empty:
-                hh["station_name"] = name
+            return name, pd.DataFrame()
+        day = slr_for_station(df)
         if not day.empty:
             day["station_name"] = name
-        return name, hh, day
+        return name, day
     except Exception as exc:
         print(f"  [ERROR] {name}: {exc}", flush=True)
-        return name, pd.DataFrame(), pd.DataFrame()
+        return name, pd.DataFrame()
 
 
 def parse_args():
@@ -119,15 +116,14 @@ def load_qc_station(path: Path) -> pd.DataFrame:
     return df
 
 
-def slr_for_station(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Returns (hh slr rows, daily slr rows). Empty if P or HS missing."""
+def slr_for_station(df: pd.DataFrame) -> pd.DataFrame:
+    """Returns daily SLR rows (one per qualifying 06 UTC day). Empty if P or HS missing."""
     if HS_COL not in df.columns or P_COL not in df.columns:
-        return pd.DataFrame(), pd.DataFrame()
+        return pd.DataFrame()
     hh = slr_from_half_hourly(df["timestamp"], df[HS_COL], df[P_COL])
     if hh.empty:
-        return hh, pd.DataFrame()
-    daily = daily_slr_mean(hh)
-    return hh[["time", "slr"]], daily
+        return pd.DataFrame()
+    return daily_slr(hh)
 
 
 def swe_from_daily_panel(daily: pd.DataFrame) -> pd.DataFrame:
@@ -214,23 +210,20 @@ def write_parquet(path: Path, df: pd.DataFrame, dry: bool):
 
 
 
-def _precompute_tables(slr_hh: pd.DataFrame, swe_day: pd.DataFrame) -> dict:
-    """Build mean/min/max tables once. Fine scales paste the source value."""
+def _precompute_tables(slr_day: pd.DataFrame, swe_day: pd.DataFrame) -> dict:
+    """Build mean/min/max tables once. Fine scales paste the daily value."""
     tables = {}
-    # SLR event table (6 h timestamps)
-    if not slr_hh.empty:
-        ev = slr_hh.dropna(subset=["slr"]).copy()
+    # SLR daily table; fine scales paste it, coarse scales aggregate
+    if not slr_day.empty:
+        ev = slr_day.dropna(subset=["slr"]).copy()
         ev["slr_min"] = ev["slr"]
         ev["slr_max"] = ev["slr"]
-        ev["date"] = pd.to_datetime(ev["timestamp"], utc=True).dt.strftime("%Y-%m-%d")
-        ev["year_week"] = week_key(ev["timestamp"])
-        ev["year_month"] = month_key(ev["timestamp"])
-        tables["slr_event"] = ev[["station_name", "timestamp", "slr", "slr_min", "slr_max"]]
-        tables["slr_daily"] = _agg_mmm(ev, ["station_name", "date"], "slr", "slr")
+        ev["year_week"] = week_key(ev["date"])
+        ev["year_month"] = month_key(ev["date"])
+        tables["slr_daily"] = ev[["station_name", "date", "slr", "slr_min", "slr_max"]]
         tables["slr_weekly"] = _agg_mmm(ev, ["station_name", "year_week"], "slr", "slr")
         tables["slr_monthly"] = _agg_mmm(ev, ["station_name", "year_month"], "slr", "slr")
     else:
-        tables["slr_event"] = pd.DataFrame()
         tables["slr_daily"] = pd.DataFrame()
         tables["slr_weekly"] = pd.DataFrame()
         tables["slr_monthly"] = pd.DataFrame()
@@ -262,7 +255,6 @@ def main():
     print(f"metadata={meta_path}", flush=True)
     print(f"qc={raw_root}", flush=True)
 
-    slr_hh_parts = []
     slr_day_parts = []
     n_hs_p = 0
     if meta_path.exists():
@@ -285,12 +277,9 @@ def main():
         with ProcessPoolExecutor(max_workers=n_workers) as ex:
             futures = [ex.submit(_slr_one, task) for task in tasks]
             for i, fut in enumerate(as_completed(futures), 1):
-                name, hh, day = fut.result()
-                if not hh.empty or not day.empty:
-                    n_hs_p += 1
-                if not hh.empty:
-                    slr_hh_parts.append(hh)
+                name, day = fut.result()
                 if not day.empty:
+                    n_hs_p += 1
                     slr_day_parts.append(day)
                 if i % 100 == 0:
                     print(f"  slr processed {i}/{len(tasks)}", flush=True)
@@ -298,19 +287,14 @@ def main():
     else:
         print("WARNING no stations_overview.csv — SLR skipped, SWE still from daily parquet", flush=True)
 
-    slr_hh = pd.concat(slr_hh_parts, ignore_index=True) if slr_hh_parts else pd.DataFrame()
     slr_day = pd.concat(slr_day_parts, ignore_index=True) if slr_day_parts else pd.DataFrame()
-    if not slr_hh.empty:
-        n_evt = int(slr_hh["slr"].notna().sum())
-        print(
-            f"SLR hh rows={len(slr_hh):,} events={n_evt:,} "
-            f"median={slr_hh['slr'].median(skipna=True):.2f}",
-            flush=True,
-        )
     if not slr_day.empty:
+        n_evt = int((slr_day["slr"] > 0).sum())
+        n_zero = int((slr_day["slr"] == 0).sum())
         print(
-            f"SLR daily event-days={slr_day['slr'].notna().sum():,} "
-            f"stations={slr_day['station_name'].nunique()}",
+            f"SLR daily rows={len(slr_day):,} events={n_evt:,} zeros={n_zero:,} "
+            f"stations={slr_day['station_name'].nunique()} "
+            f"median_event={slr_day.loc[slr_day['slr']>0,'slr'].median(skipna=True):.2f}",
             flush=True,
         )
 
@@ -334,7 +318,7 @@ def main():
     else:
         print(f"MISSING {daily_path} — SWE skipped", flush=True)
 
-    tables = _precompute_tables(slr_hh, swe_day)
+    tables = _precompute_tables(slr_day, swe_day)
     print("precomputed resolution tables", flush=True)
 
     for res in args.time_resolution:
@@ -371,21 +355,39 @@ def main():
 
         elif res in ("six_hourly", "half_hourly"):
             tcol = "timestamp" if "timestamp" in base.columns else "time"
-            extra = base[["station_name", tcol]].drop_duplicates()
-            extra[tcol] = match_timestamp(extra[tcol], base[tcol])
-            # SLR: paste the 6 h event value (min = max = mean)
-            if not tables["slr_event"].empty:
-                sl = tables["slr_event"].rename(columns={"timestamp": tcol})
-                sl[tcol] = match_timestamp(sl[tcol], base[tcol])
-                extra = extra.merge(sl, on=["station_name", tcol], how="left")
-            # SWE: paste the daily value (min = max = mean)
-            if not tables["swe_daily"].empty:
-                extra["_date"] = pd.to_datetime(extra[tcol], utc=True).dt.strftime("%Y-%m-%d")
-                sw = tables["swe_daily"].rename(columns={"date": "_date"})
-                extra = extra.merge(sw, on=["station_name", "_date"], how="left")
-                extra = extra.drop(columns=["_date"])
-            extra[tcol] = match_timestamp(extra[tcol], base[tcol])
-            out = merge_columns(base, extra, ["station_name", tcol])
+            # Paste daily SLR/SWE by calendar date. Do it in station chunks:
+            # a full station-time drop_duplicates on half-hourly factorises a
+            # string key large enough to raise MemoryError.
+            drop = [c for c in DERIVED_COLS if c in base.columns]
+            if drop:
+                base = base.drop(columns=drop)
+            sl = (
+                tables["slr_daily"].rename(columns={"date": "_date"})
+                if not tables["slr_daily"].empty else None
+            )
+            sw = (
+                tables["swe_daily"].rename(columns={"date": "_date"})
+                if not tables["swe_daily"].empty else None
+            )
+            stations = base["station_name"].drop_duplicates().to_numpy()
+            chunk = 200
+            parts = []
+            for i in range(0, len(stations), chunk):
+                sel = stations[i:i + chunk]
+                part = base.loc[base["station_name"].isin(sel)].copy()
+                part["_date"] = pd.to_datetime(part[tcol], utc=True).dt.strftime("%Y-%m-%d")
+                if sl is not None:
+                    part = part.merge(sl, on=["station_name", "_date"], how="left")
+                if sw is not None:
+                    part = part.merge(sw, on=["station_name", "_date"], how="left")
+                part = part.drop(columns=["_date"])
+                parts.append(part)
+                del part
+                if (i // chunk) % 5 == 0:
+                    print(f"  {res} chunk {i // chunk + 1}/{(len(stations) + chunk - 1) // chunk}", flush=True)
+            out = pd.concat(parts, ignore_index=True)
+            del parts
+            del base
         else:
             print("  not in lock, skip", flush=True)
             continue

@@ -57,13 +57,15 @@ def clc_level1(codes) -> np.ndarray:
 
 def two_step_var(var: str) -> bool:
     v = str(var).lower()
-    return v.startswith("precip") or v.startswith("snow")
+    return v.startswith("precip") or v.startswith("snow") or v.startswith("slr")
 
 
 def clip_var(var: str, pred) -> np.ndarray:
     v = str(var).lower()
     out = np.asarray(pred, dtype=np.float64)
-    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind"):
+    if v.startswith("slr"):
+        return np.clip(out, 0.0, 60.0)
+    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind") or v.startswith("swe"):
         return np.maximum(out, 0.0)
     if v.startswith("rh"):
         return np.clip(out, 0.0, 100.0)
@@ -249,7 +251,10 @@ class RFSI:
         if md is not None:
             self.rf_params["max_depth"] = int(md)
         self.two_step = bool(two_step)
-        self.log_amount = bool(two_step) if log_amount is None else bool(log_amount)
+        self.log_amount = (
+            bool(two_step) and not str(var_name).lower().startswith("slr")
+            if log_amount is None else bool(log_amount)
+        )
         self.tau_wet = float(tau_wet)
         self.trace = float(trace)
         self.var_name = str(var_name)

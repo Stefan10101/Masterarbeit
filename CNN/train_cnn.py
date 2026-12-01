@@ -696,7 +696,7 @@ def train_one(panel, var, ccfg: CNNConfig, elev, clc, gx, gy, slope=None, sinasp
         # emit zeros and the score collapses.
         print(f"  two_step on: wet={wet:.3f}", flush=True)
     ccfg.two_step = use_two
-    log_amount = two_step_var(var)
+    log_amount = two_step_var(var) and not str(var).lower().startswith("slr")
     if log_amount:
         # Amount head is a residual to IDW in log1p. Input stays the raw log
         # field so the indicator can see occurrence. a=b=0 of the residual is IDW.

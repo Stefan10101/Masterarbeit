@@ -310,10 +310,19 @@ def main():
                 y_hard = np.where(p_occ >= 0.5, amt, 0.0)
                 use_hard = (var == "snow_mean") and bool(cfg.get("smacnp", {}).get("snow_hard_gate", False))
                 y_field = y_hard if use_hard else y_soft
+                if str(var).lower().startswith("slr"):
+                    y_field = np.clip(y_field, 0.0, 60.0)
+                elif str(var).lower().startswith(("snow", "swe", "precip", "wind")):
+                    y_field = np.maximum(y_field, 0.0)
                 mu_full[r0:r1] = y_field.reshape(r1 - r0, nx).astype(np.float32)
                 var_full[r0:r1] = var_n.reshape(r1 - r0, nx).astype(np.float32)
             else:
-                mu_full[r0:r1] = scaler.inverse(pred["mu"].cpu().numpy().squeeze()).reshape(r1 - r0, nx).astype(np.float32)
+                raw = scaler.inverse(pred["mu"].cpu().numpy().squeeze())
+                if str(var).lower().startswith("slr"):
+                    raw = np.clip(raw, 0.0, 60.0)
+                elif str(var).lower().startswith(("snow", "swe", "precip", "wind")):
+                    raw = np.maximum(raw, 0.0)
+                mu_full[r0:r1] = raw.reshape(r1 - r0, nx).astype(np.float32)
                 var_full[r0:r1] = pred["variance"].cpu().numpy().squeeze().reshape(r1 - r0, nx).astype(np.float32)
             if (ti + 1) % 10 == 0 or ti == n_tiles - 1:
                 print(f"    tile {ti+1}/{n_tiles}", flush=True)

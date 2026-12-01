@@ -131,7 +131,9 @@ def is_precip(var: str) -> bool:
 def clip_var(var: str, pred) -> np.ndarray:
     v = str(var).lower()
     out = np.asarray(pred, dtype=np.float64)
-    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind"):
+    if v.startswith("slr"):
+        return np.clip(out, 0.0, 60.0)
+    if v.startswith("precip") or v.startswith("snow") or v.startswith("wind") or v.startswith("swe"):
         return np.maximum(out, 0.0)
     if v.startswith("rh"):
         return np.clip(out, 0.0, 100.0)

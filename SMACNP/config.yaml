@@ -43,7 +43,7 @@ aggregation:
   half_hourly:
     time_col: timestamp
 smacnp:
-  two_step_vars: ["precip_sum", "snow_mean"]
+  two_step_vars: ["precip_sum", "snow_mean", "slr", "slr_min", "slr_max"]
   snow_hard_gate: true
   r_dim: 64
   w_dim: 256

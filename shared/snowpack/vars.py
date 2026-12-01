@@ -41,10 +41,12 @@ def extra_keys(var: str, snow_terrain: bool = True) -> list[str]:
 
 
 def dry_fill(var: str) -> float:
-    """Two-step value when p_event < tau. slr/density stay missing."""
+    """Two-step value when p_event < tau. Non-event SLR is 0."""
     v = str(var).lower()
-    if v in ("slr", "snow_density"):
+    if v == "snow_density":
         return np.nan
+    if v == "slr":
+        return 0.0
     return 0.0
 
 

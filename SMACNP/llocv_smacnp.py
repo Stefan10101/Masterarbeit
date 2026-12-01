@@ -211,9 +211,17 @@ def main():
             y_hard = np.where(p_occ >= 0.5, amt, 0.0)
             use_hard = (var == "snow_mean") and bool(cfg.get("smacnp", {}).get("snow_hard_gate", False))
             y_hat = y_hard if use_hard else y_soft
+            if str(var).lower().startswith("slr"):
+                y_hat = np.clip(y_hat, 0.0, 60.0)
+            elif str(var).lower().startswith(("snow", "swe", "precip", "wind")):
+                y_hat = np.maximum(y_hat, 0.0)
             diag = (p_occ, amt, df_tgt["value"].to_numpy(dtype=np.float64) > 1e-6)
         else:
             y_hat = np.atleast_1d(scaler.inverse(pred["mu"].cpu().numpy().squeeze()))
+            if str(var).lower().startswith("slr"):
+                y_hat = np.clip(y_hat, 0.0, 60.0)
+            elif str(var).lower().startswith(("snow", "swe", "precip", "wind")):
+                y_hat = np.maximum(y_hat, 0.0)
             diag = None
         y_true = np.atleast_1d(df_tgt["value"].to_numpy(dtype=np.float64))
         if ckpt["two_step"]:
