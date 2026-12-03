@@ -207,13 +207,17 @@ def run_variable(cfg, var, fit_splits, score_splits, max_stations, checkpoint_ev
         two_step=two_step, tau_wet=tau_wet, var_name=var,
         log_amount=log_amt,
     )
-    model.fit_pooled(
-        times=fit_df["time"].to_numpy(),
-        coords=fit_df[["x", "y"]].to_numpy(),
-        z=fit_df[var].to_numpy(),
-        X_cov=X_train,
-        min_stations=min_stations,
-    )
+    try:
+        model.fit_pooled(
+            times=fit_df["time"].to_numpy(),
+            coords=fit_df[["x", "y"]].to_numpy(),
+            z=fit_df[var].to_numpy(),
+            X_cov=X_train,
+            min_stations=min_stations,
+        )
+    except RuntimeError as exc:
+        print(f"  skip {var}: {exc}")
+        return
 
     # Donors for prediction: pool stations (any time, but typically same timestamp)
     donors = valid[~valid["is_heldout"]]
@@ -223,7 +227,7 @@ def run_variable(cfg, var, fit_splits, score_splits, max_stations, checkpoint_ev
     def one(item):
         t, hold_t = item
         others = donors[donors["time"] == t]
-        if len(others) < max(min_stations, n_obs):
+        if len(others) < max(min_stations, model.n_obs):
             return None
         X_hold, _ = prepare_covariates(
             hold_t, encoder=encoder, use_elev=use_elev, use_lc=use_lc,

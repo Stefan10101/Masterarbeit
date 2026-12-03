@@ -180,6 +180,21 @@ def build_neighbor_features(
     return np.hstack([z_neighbors, d_km, idw[:, None]]).astype(np.float32)
 
 
+
+def max_stations_per_timestamp(times: np.ndarray) -> int:
+    """Largest number of stations observed at any single timestamp."""
+    times = np.asarray(times)
+    if len(times) == 0:
+        return 0
+    order = np.argsort(times, kind="mergesort")
+    times_s = times[order]
+    uniq, starts = np.unique(times_s, return_index=True)
+    if len(uniq) == 0:
+        return 0
+    starts = np.append(starts, len(times_s))
+    return int(max(starts[i + 1] - starts[i] for i in range(len(uniq))))
+
+
 def assemble_pooled_training(
     times: np.ndarray,
     coords: np.ndarray,
@@ -226,8 +241,10 @@ def assemble_pooled_training(
         y_parts.append(z[sl_ok])
 
     if not X_parts:
+        max_st = max_stations_per_timestamp(times)
         raise RuntimeError(
-            f"No timestamp had >= {max(min_stations, n_obs + 1)} stations."
+            f"No timestamp had >= {max(min_stations, n_obs + 1)} stations "
+            f"(max observed = {max_st}, n_obs = {n_obs})."
         )
     X = np.vstack(X_parts).astype(np.float32)
     y = np.concatenate(y_parts).astype(np.float32)
@@ -284,10 +301,28 @@ class RFSI:
         """Fit one forest on all station–time rows (paper architecture)."""
         self._import_sklearn()
         z = np.asarray(z, dtype=np.float64)
+        # Adapt n_obs to the densest timestamp so sparse child variables
+        # (e.g. slr_min) do not hard-fail when the inherited neighbour count
+        # exceeds available stations.
+        max_st = max_stations_per_timestamp(times)
+        if max_st < 2:
+            raise RuntimeError(
+                f"No timestamp had >= 2 stations (max={max_st})."
+            )
+        requested = self.n_obs
+        feasible = min(requested, max_st - 1)
+        if feasible < requested:
+            print(
+                f"  note: n_obs reduced {requested} -> {feasible} "
+                f"(max stations/timestamp = {max_st})"
+            )
+            self.n_obs = feasible
+        # Cap the per-field minimum so the largest timestamps remain usable
+        eff_min = min(int(min_stations), max_st)
         if self.two_step:
             wet = (z > self.trace).astype(np.float64)
             Xi, yi, n = assemble_pooled_training(
-                times, coords, wet, self.n_obs, X_cov=X_cov, min_stations=min_stations,
+                times, coords, wet, self.n_obs, X_cov=X_cov, min_stations=eff_min,
             )
             self.model_ind = self.RandomForestRegressor(**self.rf_params)
             self.model_ind.fit(Xi, yi)
@@ -295,17 +330,24 @@ class RFSI:
             z_amt = np.log1p(np.maximum(z, 0.0)) if self.log_amount else np.maximum(z, 0.0)
             if int(wet_m.sum()) >= max(min_stations * 3, 30):
                 Xc = None if X_cov is None else np.asarray(X_cov)[wet_m]
-                X, y, n = assemble_pooled_training(
-                    np.asarray(times)[wet_m], np.asarray(coords)[wet_m], z_amt[wet_m],
-                    self.n_obs, X_cov=Xc, min_stations=max(4, min_stations // 2),
-                )
+                try:
+                    X, y, n = assemble_pooled_training(
+                        np.asarray(times)[wet_m], np.asarray(coords)[wet_m], z_amt[wet_m],
+                        self.n_obs, X_cov=Xc,
+                        min_stations=max(2, min(eff_min, max(4, min_stations // 2))),
+                    )
+                except RuntimeError:
+                    # Wet events too sparse for the neighbour count; fall back to full field
+                    X, y, n = assemble_pooled_training(
+                        times, coords, z, self.n_obs, X_cov=X_cov, min_stations=eff_min,
+                    )
             else:
                 X, y, n = assemble_pooled_training(
-                    times, coords, z, self.n_obs, X_cov=X_cov, min_stations=min_stations,
+                    times, coords, z, self.n_obs, X_cov=X_cov, min_stations=eff_min,
                 )
         else:
             X, y, n = assemble_pooled_training(
-                times, coords, z, self.n_obs, X_cov=X_cov, min_stations=min_stations,
+                times, coords, z, self.n_obs, X_cov=X_cov, min_stations=eff_min,
             )
         self.n_train_rows_ = n
         self.n_features_ = int(X.shape[1])

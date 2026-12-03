@@ -49,6 +49,9 @@ from paths import (  # noqa: E402
 )
 from shared.splits.evaluation_sets import COLUMN_VARS  # noqa: E402
 
+# Parent variables for the method-level summary figures.
+PARENTS = ["precip_sum", "temp_mean", "wind_mean", "rh_mean", "snow_mean", "slr", "swe"]
+
 # Active thesis suite. BSS and TPS dropped 2026-10-20 / 2026-11-04.
 DEFAULT_METHODS = [
     "IDW", "Kriging", "Frei", "GAM", "RFSI", "CNN", "SMACNP", "RGI",
@@ -1043,6 +1046,47 @@ def plot_residual_vs_obs(df, split, ref, out: Path, title: str,
         plt.close(fig)
 
 
+def plot_residual_obs_grid(df: pd.DataFrame, split: str, title: str, out: Path,
+                           var: str = "", time_res: str = ""):
+    """One figure, one residual-vs-obs panel per method (like the scatter grid)."""
+    part = _split(df, split)
+    methods = list(dict.fromkeys(part["method"]))
+    n = len(methods)
+    if n == 0:
+        return
+    ncol = min(3, n)
+    nrow = int(np.ceil(n / ncol))
+    lim = _fixed_limits(var, time_res)
+    res_lim = _fixed_residual(var, time_res)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(5.2 * ncol, 4.4 * nrow), squeeze=False)
+    for ax, method in zip(axes.ravel(), methods):
+        g = part[part["method"] == method]
+        xo, res = _finite(g.observed, g.predicted - g.observed)
+        if xo.size == 0:
+            ax.axis("off")
+            continue
+        extent = None
+        if lim is not None and res_lim is not None:
+            extent = (lim[0], lim[1], res_lim[0], res_lim[1])
+        hb = _hexbin(ax, xo, res, extent=extent)
+        if lim is not None:
+            ax.set_xlim(lim)
+        if res_lim is not None:
+            ax.set_ylim(res_lim)
+        ax.axhline(0, color="k", lw=0.7, ls="--", zorder=3)
+        _annotate_scores(ax, g.observed, g.predicted)
+        ax.set_title(method)
+        ax.set_xlabel("observed")
+        ax.set_ylabel("residual")
+        _add_cbar(fig, hb, ax)
+    for ax in axes.ravel()[n:]:
+        ax.axis("off")
+    fig.suptitle(title)
+    fig.tight_layout()
+    fig.savefig(out, dpi=140)
+    plt.close(fig)
+
+
 def plot_scatter_vs(df, split, ref, out: Path, title: str,
                     var: str = "", time_res: str = ""):
     """One side-by-side hexbin file per method (method | ref)."""
@@ -1581,6 +1625,96 @@ def plot_station_timeseries(df, split, method, var, out_dir: Path,
     _plot_group(worst, "worst")
 
 
+def plot_method_residual_hists(resid_store: dict, best_store: dict, method: str,
+                               time_res: str, split: str, out: Path):
+    """One figure, one residual histogram per parent variable for a single method.
+
+    Background histogram is the best method for that variable.
+    """
+    parents = [v for v in PARENTS if v in resid_store.get(method, {})]
+    if not parents:
+        return
+    ncol = 4
+    nrow = int(np.ceil(len(parents) / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 3.4 * nrow), squeeze=False)
+    for ax, var in zip(axes.ravel(), parents):
+        res = resid_store[method][var]
+        best_name, best_res = best_store.get(var, ("", np.array([])))
+        res_lim = _fixed_residual(var, time_res)
+        bins = 50
+        if best_res.size:
+            ax.hist(best_res, bins=bins, density=True, alpha=0.4, color="#7f7f7f",
+                    label=best_name or "best", range=res_lim)
+        if method != best_name and res.size:
+            ax.hist(res, bins=bins, density=True, alpha=0.6, color=_color(method),
+                    label=method, range=res_lim)
+        elif res.size:
+            ax.hist(res, bins=bins, density=True, alpha=0.6, color=_color(method),
+                    label=method, range=res_lim)
+        ax.axvline(0, color="k", lw=0.7, ls="--")
+        if res_lim is not None:
+            ax.set_xlim(res_lim)
+        ax.set_title(var, fontsize=9)
+        ax.set_xlabel("residual")
+        ax.legend(fontsize=7, frameon=False)
+        ax.grid(alpha=0.25)
+    for ax in axes.ravel()[len(parents):]:
+        ax.axis("off")
+    fig.suptitle(f"{method} residual histograms | parents | {split}")
+    fig.tight_layout()
+    fig.savefig(out, dpi=140)
+    plt.close(fig)
+
+
+def plot_method_spatial(spatial_store: dict, method: str, split: str, out: Path):
+    """One figure, one spatial RMSE map per parent variable for a single method."""
+    try:
+        import cartopy.crs as ccrs
+        import geopandas as gpd
+    except ImportError:
+        return
+    parents = [v for v in PARENTS if v in spatial_store.get(method, {})]
+    if not parents:
+        return
+    peri_path = Path(__file__).resolve().parent / "alpine_perimeter.geojson"
+    if not peri_path.exists():
+        return
+    peri = gpd.read_file(peri_path).to_crs("EPSG:4326")
+    peri_m = peri.to_crs("EPSG:31287")
+    buffered = peri_m.buffer(100_000).union_all()
+    buf_wgs = gpd.GeoDataFrame(geometry=[buffered], crs="EPSG:31287").to_crs("EPSG:4326")
+    minx, miny, maxx, maxy = buf_wgs.total_bounds
+    pad = 0.35
+    extent = (minx - pad, maxx + pad, miny - pad, maxy + pad)
+    ncol = 4
+    nrow = int(np.ceil(len(parents) / ncol))
+    fig = plt.figure(figsize=(4.6 * ncol, 3.8 * nrow))
+    for i, var in enumerate(parents):
+        recs = spatial_store[method][var]
+        if not recs:
+            continue
+        ax = fig.add_subplot(nrow, ncol, i + 1, projection=ccrs.PlateCarree())
+        _base_rmse_map(ax, peri, extent)
+        lons, lats, rms, elevs = zip(*recs)
+        rms = np.asarray(rms)
+        elevs = np.asarray(elevs)
+        vmin, vmax = float(np.nanpercentile(rms, 5)), float(np.nanpercentile(rms, 95))
+        valley = ~np.isfinite(elevs) | (elevs < 1500)
+        sc = ax.scatter(np.asarray(lons)[valley], np.asarray(lats)[valley], c=rms[valley],
+                        s=10, marker="o", cmap="viridis_r", vmin=vmin, vmax=vmax,
+                        edgecolors="black", linewidths=0.2, transform=ccrs.PlateCarree(), zorder=6)
+        if (~valley).any():
+            ax.scatter(np.asarray(lons)[~valley], np.asarray(lats)[~valley], c=rms[~valley],
+                       s=14, marker="^", cmap="viridis_r", vmin=vmin, vmax=vmax,
+                       edgecolors="black", linewidths=0.2, transform=ccrs.PlateCarree(), zorder=6)
+        cb = fig.colorbar(sc, ax=ax, fraction=0.04, pad=0.02)
+        cb.ax.tick_params(labelsize=6)
+        ax.set_title(var, fontsize=9)
+    fig.suptitle(f"{method} spatial RMSE | parents | {split}")
+    fig.tight_layout()
+    fig.savefig(out, dpi=140, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -1599,6 +1733,10 @@ def main():
     methods = [m.strip() for m in args.methods.split(",") if m.strip()]
 
     all_tabs = []
+    # Accumulators for method-level parent summaries.
+    resid_store = {}   # method -> var -> residual array
+    best_store = {}    # var -> (best_method, residual array)
+    spatial_store = {} # method -> var -> list of (lon, lat, rmse, elev)
     for var in variables:
         time_res, split = args.time_resolution, args.split
         print(f"LLOCV compare {var} {time_res} split={split}", flush=True)
@@ -1635,6 +1773,8 @@ def main():
         plot_station_box(df, split, f"Station RMSE | {var} | {split}", out / f"{split}_station_rmse_box.png")
         plot_scatter_grid(df, split, f"Obs vs pred | {var} | {split}", out / f"{split}_scatter.png",
                           var=var, time_res=time_res)
+        plot_residual_obs_grid(df, split, f"Residual vs obs | {var} | {split}",
+                               out / f"{split}_residual_vs_obs.png", var=var, time_res=time_res)
         plot_monthly_rmse(df, split, f"Monthly RMSE | {var} | {split}", out / f"{split}_monthly_rmse.png")
 
         # Variable-specific expansions: reference is the best method on this variable.
@@ -1680,8 +1820,43 @@ def main():
             rank_rows.append(ss)
             ss.to_csv(out / "rankings.csv", index=False)
         tab.to_csv(out / "metrics_by_subset.csv", index=False)
+        # Accumulate parent residuals and spatial scores for method-level summaries.
+        if var in PARENTS:
+            part = _split(df, split)
+            best = best_method(tab, split, "rmse")
+            for method, g in part.groupby("method"):
+                res = (g.predicted - g.observed).to_numpy()
+                res = res[np.isfinite(res)]
+                resid_store.setdefault(method, {})[var] = res
+                if method == best:
+                    best_store[var] = (method, res)
+            # Spatial points for this method.
+            spat = _station_lonlat(part)
+            if "lon" in spat.columns and spat["lon"].notna().any():
+                for method, g in spat.groupby("method"):
+                    recs = []
+                    for sta, gs in g.groupby("station_name"):
+                        if not np.isfinite(gs["lon"].iloc[0]) or not np.isfinite(gs["lat"].iloc[0]):
+                            continue
+                        recs.append((gs["lon"].iloc[0], gs["lat"].iloc[0],
+                                     float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2))),
+                                     float(gs["elev"].iloc[0]) if "elev" in gs.columns and np.isfinite(gs["elev"].iloc[0]) else np.nan))
+                    spatial_store.setdefault(method, {})[var] = recs
+
         all_tabs.append(tab.assign(variable=var))
         print(f"wrote {out}", flush=True)
+
+    # Method-level parent summaries: one folder per method under the time resolution.
+    from paths import get_plots_root
+    method_root = get_plots_root() / "llocv_compare" / args.time_resolution
+    for method in resid_store:
+        mdir = method_root / method
+        mdir.mkdir(parents=True, exist_ok=True)
+        plot_method_residual_hists(resid_store, best_store, method, args.time_resolution,
+                                   args.split, mdir / f"{args.split}_residual_hist_parents.png")
+        plot_method_spatial(spatial_store, method, args.split,
+                            mdir / f"{args.split}_spatial_rmse_parents.png")
+        print(f"wrote method summary {mdir}", flush=True)
 
     if all_tabs:
         cross = pd.concat(all_tabs, ignore_index=True)
