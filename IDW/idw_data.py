@@ -40,6 +40,7 @@ def _time_col(df: pd.DataFrame, time_res: str, cfg: dict | None = None) -> str:
         "monthly": ["year_month", "time", "date"],
         "weekly": ["year_week", "time", "date"],
         "daily": ["date", "time"],
+        "six_hourly": ["timestamp", "time"],
         "half_hourly": ["timestamp", "time"],
     }.get(time_res, ["time", "date", "timestamp"])
     for c in candidates:

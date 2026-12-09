@@ -121,8 +121,8 @@ def cap_timestamps(panel: pd.DataFrame, max_times, time_res: str,
                    seed: int = 22, time_col: str = "time") -> pd.DataFrame:
     """Cap unique timestamps. max_times <= 0 or None means no cap.
 
-    half_hourly: sample whole days so the 4 hour slots stay balanced and the
-    total stays <= max_times (365 // 4 = 91 days = 364 slots).
+    half_hourly and six_hourly: sample whole days so the 4 hour slots stay
+    balanced and the total stays <= max_times (365 // 4 = 91 days = 364 slots).
     other resolutions: uniform random sample of timestamps.
     Call after the hour cut so half_hourly only sees the kept hours.
     """
@@ -135,7 +135,7 @@ def cap_timestamps(panel: pd.DataFrame, max_times, time_res: str,
     if len(times) <= max_times:
         return panel
     rng = np.random.default_rng(int(seed))
-    if str(time_res).lower() == "half_hourly":
+    if str(time_res).lower() in ("half_hourly", "six_hourly"):
         dt = pd.to_datetime(times)
         day = dt.dt.floor("D")
         counts = day.value_counts()

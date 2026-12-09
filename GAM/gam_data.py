@@ -23,8 +23,8 @@ CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
 
 SEASONAL4_MONTHS = (2, 5, 8, 11)
-DEFAULT_TRACE = {"half_hourly": 0.05, "daily": 0.1, "weekly": 0.7, "monthly": 1.0}
-DEFAULT_TRACE_SNOW = {"half_hourly": 0.5, "daily": 0.5, "weekly": 1.0, "monthly": 1.0}
+DEFAULT_TRACE = {"six_hourly": 0.2, "half_hourly": 0.05, "daily": 0.1, "weekly": 0.7, "monthly": 1.0}
+DEFAULT_TRACE_SNOW = {"six_hourly": 0.5, "half_hourly": 0.5, "daily": 0.5, "weekly": 1.0, "monthly": 1.0}
 
 
 def _sample_field(field, xs, ys, x, y):
@@ -64,7 +64,7 @@ def _time_col(cfg, time_res: str) -> str:
         return cfg["aggregation"][time_res]["time_col"]
     except Exception:
         return {"weekly": "year_week", "daily": "date",
-                "monthly": "year_month", "half_hourly": "timestamp"}.get(time_res, "time")
+                "monthly": "year_month", "six_hourly": "timestamp", "half_hourly": "timestamp"}.get(time_res, "time")
 
 
 def _parse_time(series: pd.Series, time_res: str) -> pd.Series:

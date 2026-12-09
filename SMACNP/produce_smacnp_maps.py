@@ -250,7 +250,7 @@ def main():
 
     times_u = np.array(sorted(df["time"].unique()))
     unit = {"monthly": "months", "weekly": "weeks", "daily": "days",
-            "half_hourly": "slots"}.get(cfg["time_resolution"], "times")
+            "six_hourly": "slots", "half_hourly": "slots"}.get(cfg["time_resolution"], "times")
     if args.months and str(args.months).strip().lower() not in ("", "all", "none"):
         spec = str(args.months).strip().lower()
         t = pd.to_datetime(times_u)

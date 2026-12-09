@@ -62,7 +62,7 @@ def parse_args():
     p.add_argument(
         "--resolution",
         default="half_hourly",
-        choices=["half_hourly", "daily", "weekly", "monthly", "seasonal"],
+        choices=["six_hourly", "half_hourly", "daily", "weekly", "monthly", "seasonal"],
     )
     p.add_argument("--cluster-method", default="gmm", choices=["gmm", "kmeans", "som"])
     p.add_argument("--variables", nargs="+", default=None)

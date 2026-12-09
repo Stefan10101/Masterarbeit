@@ -40,6 +40,10 @@ from paths import (
     get_method_output_dir,
     get_dem_path,
 )
+from shared.plotting.labels import (
+    method_label, variable_label, variable_cmap,
+    DATE_FORMAT, DATE_FORMAT_FILE, MAP_DPI,
+)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = SCRIPT_DIR / "config.yaml"
@@ -146,8 +150,9 @@ def get_input_nc_files():
 
 
 def get_colormap(var_name):
+    """Colormap from labels.py; config.yaml can still override."""
     cmaps = MAPS_CFG.get("colormaps", {})
-    return cmaps.get(var_name, cmaps.get("default", "viridis"))
+    return cmaps.get(var_name, variable_cmap(var_name))
 
 
 def detect_method(ds, fallback: str = "IDW", nc_path=None) -> str:
@@ -414,11 +419,11 @@ def process_one_timestep(args):
     cax = ax.inset_axes([0.70, 0.10, 0.25, 0.028])
     cb = fig.colorbar(pcm, cax=cax, orientation="horizontal")
     cb.ax.tick_params(labelsize=6)
-    cb.set_label(var_name, fontsize=6)
+    cb.set_label(variable_label(var_name, with_unit=True), fontsize=6)
 
     t_start = pd.to_datetime(t)
-    ax.set_title(f"{method}  |  {t_start.strftime('%d.%m.%Y')}", fontsize=11)
-    time_label = t_start.strftime("%Y%m%d_%H%M")
+    ax.set_title(f"{method_label(method)}  |  {t_start.strftime(DATE_FORMAT)}", fontsize=11)
+    time_label = t_start.strftime(DATE_FORMAT_FILE + "_%H%M")
     # Sanitize in case of unexpected characters
     time_label = "".join(c if c.isalnum() or c in "_-" else "_" for c in time_label)
     out_path = get_map_output_path(method, domain, var_name, res, time_label)
@@ -436,7 +441,7 @@ def process_one_timestep(args):
         try:
             out_path.parent.mkdir(parents=True, exist_ok=True)
             print(f"  Saving {out_path}")
-            fig.savefig(str(out_path), dpi=MAPS_CFG.get("dpi", 200),
+            fig.savefig(str(out_path), dpi=MAPS_CFG.get("dpi", MAP_DPI),
                         bbox_inches="tight", facecolor="white")
             last_err = None
             break

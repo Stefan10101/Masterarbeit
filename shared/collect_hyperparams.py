@@ -49,7 +49,7 @@ LAYOUT = {
     "SMACNP": ("tuned", "{var}_{res}.yaml"),
 }
 
-KNOWN_RESOLUTIONS = ("monthly", "weekly", "daily", "half_hourly")
+KNOWN_RESOLUTIONS = ("monthly", "weekly", "daily", "six_hourly", "half_hourly")
 
 
 def param_path(method: str, variable: str, resolution: str) -> Path:

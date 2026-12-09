@@ -48,6 +48,7 @@ def time_col_name(cfg, time_res):
             "weekly": "year_week",
             "daily": "date",
             "monthly": "year_month",
+            "six_hourly": "timestamp",
             "half_hourly": "timestamp",
         }.get(time_res, "time")
 

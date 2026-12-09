@@ -43,6 +43,8 @@ aggregation:
     time_col: year_month
   half_hourly:
     time_col: timestamp
+  six_hourly:
+    time_col: timestamp
 
 idw:
   seed: 31

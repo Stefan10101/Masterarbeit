@@ -48,22 +48,57 @@ from paths import (  # noqa: E402
     get_metadata_path,
 )
 from shared.splits.evaluation_sets import COLUMN_VARS  # noqa: E402
+from shared.plotting.labels import (  # noqa: E402
+    method_label, method_color, variable_label, metric_label,
+    time_res_label, metric_cmap,
+    SEASONS, SEASON_ORDER, ELEV_BINS, ELEV_LABELS, DPI,
+)
+
+
+def make_title(var: str, what: str, method: str = "", time_res: str = "") -> str:
+    """variable | what is shown | method | time resolution.
+
+    Omit method when the figure shows more than one method.
+    Empty parts are dropped.
+    """
+    parts = []
+    if var:
+        parts.append(variable_label(var))
+    parts.append(what)
+    if method:
+        parts.append(method_label(method))
+    if time_res:
+        parts.append(time_res_label(time_res))
+    return " | ".join(parts)
+
+
+def style_time_axis(ax, times, time_res: str):
+    """Abbreviated month ticks, every second label, matching the station timeseries."""
+    if times is None or len(times) == 0:
+        return
+    tmin, tmax = pd.to_datetime(times).min(), pd.to_datetime(times).max()
+    if time_res in ("monthly", "daily"):
+        ticks = pd.date_range(tmin.replace(day=1), tmax, freq="MS")
+        ax.set_xticks(ticks)
+        labels = [t.strftime("%b") if i % 2 == 0 else "" for i, t in enumerate(ticks)]
+        ax.set_xticklabels(labels, fontsize=6, rotation=45, ha="right")
+    elif time_res == "weekly":
+        ticks = pd.date_range(tmin, tmax, freq="2W")
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
+    else:
+        ticks = pd.date_range(tmin, tmax, freq="W")
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
 
 # Parent variables for the method-level summary figures.
 PARENTS = ["precip_sum", "temp_mean", "wind_mean", "rh_mean", "snow_mean", "slr", "swe"]
 
-# Active thesis suite. BSS and TPS dropped 2026-10-20 / 2026-11-04.
+# Active thesis suite. Internal keys (folders / parquet method column).
+# Display abbreviations come from labels.method_label.
 DEFAULT_METHODS = [
     "IDW", "Kriging", "Frei", "GAM", "RFSI", "CNN", "SMACNP", "RGI",
 ]
-SEASONS = {"DJF": (12, 1, 2), "MAM": (3, 4, 5), "JJA": (6, 7, 8), "SON": (9, 10, 11)}
-ELEV_BINS = [0, 500, 1000, 1500, 2000, 10_000]
-ELEV_LABELS = ["<500", "500-1000", "1000-1500", "1500-2000", ">2000"]
-COLORS = {
-    "IDW": "#7f7f7f", "RFSI": "#1f77b4", "RGI": "#17becf",
-    "Kriging": "#2ca02c", "Kriging-OK": "#98df8a", "Kriging-RK": "#2ca02c",
-    "GAM": "#d62728", "CNN": "#9467bd", "Frei": "#e377c2", "SMACNP": "#bcbd22",
-}
 
 
 def _finite(x, y):
@@ -451,7 +486,7 @@ def metrics_table(df: pd.DataFrame, var: str, time_res: str) -> pd.DataFrame:
 
 
 def _color(name: str):
-    return COLORS.get(name, "#333333")
+    return method_color(name)
 
 
 def plot_bars(tab: pd.DataFrame, subset: str, split: str, metrics: list[str], title: str, out: Path):
@@ -471,14 +506,14 @@ def plot_bars(tab: pd.DataFrame, subset: str, split: str, metrics: list[str], ti
         vals = sub[met].to_numpy(float)
         ax.bar(x, vals, color=[_color(m) for m in methods], width=0.72)
         ax.set_xticks(x)
-        ax.set_xticklabels(methods, rotation=45, ha="right")
-        ax.set_title(met.upper())
+        ax.set_xticklabels([method_label(m) for m in methods], rotation=45, ha="right")
+        ax.set_title(metric_label(met))
         ax.grid(axis="y", alpha=0.3)
         if met in ("nse", "kge", "ccc", "r"):
             ax.set_ylim(min(0.0, np.nanmin(vals) - 0.05) if np.isfinite(vals).any() else 0, 1.02)
     fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -503,15 +538,16 @@ def plot_grouped(tab: pd.DataFrame, subset_prefix: str, metric: str, title: str,
         for g in groups:
             hit = sub[(sub["method"] == method) & (sub["subset"] == g)]
             vals.append(float(hit[metric].iloc[0]) if len(hit) else np.nan)
-        ax.bar(x + i * width - 0.4 + width / 2, vals, width=width, label=method, color=_color(method))
+        ax.bar(x + i * width - 0.4 + width / 2, vals, width=width,
+               label=method_label(method), color=_color(method))
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
-    ax.set_ylabel(metric.upper())
+    ax.set_ylabel(metric_label(metric))
     ax.set_title(title)
     ax.legend(ncol=min(5, len(methods)), fontsize=8, frameon=False)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -530,7 +566,7 @@ def plot_taylor(df: pd.DataFrame, split: str, title: str, out: Path):
         if ref_std is None:
             ref_std = so
         theta = np.arccos(np.clip(r, -1, 1))
-        ax.plot(theta, sp, "o", ms=8, color=_color(method), label=method)
+        ax.plot(theta, sp, "o", ms=8, color=_color(method), label=method_label(method))
     if ref_std:
         ax.plot(0.0, ref_std, "k*", ms=12, label="obs")
         ax.set_ylim(0, max(ref_std * 1.6, ax.get_ylim()[1]))
@@ -539,7 +575,7 @@ def plot_taylor(df: pd.DataFrame, split: str, title: str, out: Path):
     ax.set_title(title, pad=16)
     ax.legend(loc="upper right", bbox_to_anchor=(1.28, 1.08), fontsize=8, frameon=False)
     fig.tight_layout()
-    fig.savefig(out, dpi=160, bbox_inches="tight")
+    fig.savefig(out, dpi=DPI, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -567,7 +603,7 @@ def plot_skill(tab: pd.DataFrame, ref: str, split: str, title: str, out: Path):
     ax.set_title(title)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -622,7 +658,7 @@ def plot_roc(df, split, var, time_res, out: Path, title: str):
         if fpr is None:
             continue
         ax.plot(fpr, tpr, lw=1.4, color=_color(method),
-                label=f"{method} (AUC={auc_val:.3f})")
+                label=f"{method_label(method)} (AUC={auc_val:.3f})")
     ax.set_xlabel(xlabel)
     ax.set_ylabel("hit rate")
     ax.set_title(title)
@@ -632,7 +668,7 @@ def plot_roc(df, split, var, time_res, out: Path, title: str):
     ax.set_aspect("equal", adjustable="box")
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -684,7 +720,7 @@ def plot_station_box(df: pd.DataFrame, split: str, title: str, out: Path):
     ax.set_title(title)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -712,7 +748,7 @@ def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path,
             ax.set_ylim(lim)
             ax.plot(lim, lim, "r--", lw=1.0, zorder=3)
         _annotate_scores(ax, xo, yp)
-        ax.set_title(method)
+        ax.set_title(method_label(method))
         ax.set_xlabel("observed")
         ax.set_ylabel("predicted")
         ax.set_aspect("equal", adjustable="box")
@@ -721,7 +757,7 @@ def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path,
         ax.axis("off")
     fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=140)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -734,13 +770,13 @@ def plot_monthly_rmse(df: pd.DataFrame, split: str, title: str, out: Path):
         ser = g.groupby("month").apply(
             lambda x: np.sqrt(np.mean((x.predicted - x.observed) ** 2)), include_groups=False
         )
-        ax.plot(ser.index, ser.values, marker="o", ms=3, lw=1.2, label=method, color=_color(method))
+        ax.plot(ser.index, ser.values, marker="o", ms=3, lw=1.2, label=method_label(method), color=_color(method))
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.set_ylabel("RMSE")
     ax.set_title(title)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -846,7 +882,7 @@ def plot_region_map(out: Path):
                 fontweight="bold", color="black", transform=ccrs.PlateCarree(), zorder=7,
                 bbox=dict(boxstyle="circle,pad=0.15", fc="white", ec="black", lw=0.4))
     ax.set_title("Regions 1–11, west to east")
-    fig.savefig(out, dpi=160, bbox_inches="tight", facecolor="white")
+    fig.savefig(out, dpi=DPI, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
@@ -854,46 +890,61 @@ def plot_heatmap(tab: pd.DataFrame, metric: str, title: str, out: Path, methods,
     sub = tab[(tab["subset"] == "all")].copy()
     if sub.empty or metric not in sub.columns:
         return
-    piv = sub.pivot_table(index="method", columns="variable", values=metric, aggfunc="first")
-    piv = piv.reindex(index=[m for m in methods if m in set(piv.index)],
-                      columns=[v for v in variables if v in piv.columns])
-    if piv.empty:
+    body = sub.pivot_table(index="method", columns="variable", values=metric, aggfunc="first")
+    body = body.reindex(index=[m for m in methods if m in set(body.index)],
+                        columns=[v for v in variables if v in body.columns])
+    if body.empty:
         return
-    show = piv.to_numpy().astype(float)
-    # RMSE and ME live on different scales per variable. Colour within each
-    # column so one colourbar stays readable; the cell text keeps the raw value.
+    # Method mean as leftmost column, variable mean as bottom row, grand mean in the corner.
+    method_mean = body.mean(axis=1)
+    var_mean = body.mean(axis=0)
+    grand = float(np.nanmean(body.to_numpy()))
+    piv = body.copy()
+    piv.insert(0, "mean", method_mean)
+    piv.loc["mean"] = [grand] + list(var_mean)
+
+    raw = piv.to_numpy().astype(float)
+    show = raw.copy()
+    # Colour the body only. Mean row and column stay neutral so a scaled
+    # body does not misrepresent the raw averages.
     if metric == "rmse":
-        scale = np.nanmin(show, axis=0)
+        scale = np.nanmin(show[1:, 1:], axis=0)
         scale = np.where(scale > 0, scale, np.nan)
-        show = show / scale
+        show[1:, 1:] = show[1:, 1:] / scale
         cmap, vmin, vmax = "viridis_r", 1.0, None
         cbar = "RMSE / best in variable"
     elif metric == "me":
-        scale = np.nanmax(np.abs(show), axis=0)
+        scale = np.nanmax(np.abs(show[1:, 1:]), axis=0)
         scale = np.where(scale > 0, scale, np.nan)
-        show = show / scale
+        show[1:, 1:] = show[1:, 1:] / scale
         cmap, vmin, vmax = "RdBu_r", -1.0, 1.0
         cbar = "ME / max|ME| in variable"
     else:
-        cmap = "RdYlGn" if metric in ("nse", "kge", "ccc") else "viridis_r"
+        cmap = metric_cmap(metric)
         vmin = 0.0 if metric in ("nse", "kge", "ccc") else None
         vmax = 1.0 if metric in ("nse", "kge", "ccc") else None
-        cbar = metric.upper()
+        cbar = metric_label(metric)
+    show[0, :] = np.nan
+    show[:, 0] = np.nan
     fig, ax = plt.subplots(figsize=(1.6 * piv.shape[1] + 2.5, 0.55 * piv.shape[0] + 2.0))
     im = ax.imshow(show, aspect="auto", cmap=cmap, vmin=vmin, vmax=vmax)
     ax.set_xticks(range(piv.shape[1]))
-    ax.set_xticklabels(piv.columns, rotation=30, ha="right")
+    xlabels = ["mean" if c == "mean" else variable_label(c) for c in piv.columns]
+    ax.set_xticklabels(xlabels, rotation=30, ha="right")
     ax.set_yticks(range(piv.shape[0]))
-    ax.set_yticklabels(piv.index)
+    ylabels = ["mean" if m == "mean" else method_label(m) for m in piv.index]
+    ax.set_yticklabels(ylabels)
     for i in range(piv.shape[0]):
         for j in range(piv.shape[1]):
-            val = piv.iloc[i, j]
+            val = raw[i, j]
             if np.isfinite(val):
-                ax.text(j, i, f"{val:.3f}", ha="center", va="center", fontsize=8)
+                weight = "bold" if i == 0 or j == 0 else "normal"
+                ax.text(j, i, f"{val:.3f}", ha="center", va="center",
+                        fontsize=8, fontweight=weight)
     fig.colorbar(im, ax=ax, label=cbar)
     ax.set_title(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -907,24 +958,41 @@ def plot_rank_heatmap(tab: pd.DataFrame, title: str, out: Path, methods, variabl
         gg["rank"] = gg["rmse"].rank(method="min")
         ranks.append(gg)
     rk = pd.concat(ranks)
-    piv = rk.pivot_table(index="method", columns="variable", values="rank", aggfunc="first")
-    piv = piv.reindex(index=[m for m in methods if m in piv.index],
-                      columns=[v for v in variables if v in piv.columns])
+    body = rk.pivot_table(index="method", columns="variable", values="rank", aggfunc="first")
+    body = body.reindex(index=[m for m in methods if m in body.index],
+                        columns=[v for v in variables if v in body.columns])
+    if body.empty:
+        return
+    method_mean = body.mean(axis=1)
+    var_mean = body.mean(axis=0)
+    grand = float(np.nanmean(body.to_numpy()))
+    piv = body.copy()
+    piv.insert(0, "mean", method_mean)
+    piv.loc["mean"] = [grand] + list(var_mean)
+    raw = piv.to_numpy().astype(float)
+    show = raw.copy()
+    show[0, :] = np.nan
+    show[:, 0] = np.nan
     fig, ax = plt.subplots(figsize=(1.6 * piv.shape[1] + 2.5, 0.55 * piv.shape[0] + 2.0))
-    im = ax.imshow(piv.to_numpy(), aspect="auto", cmap="viridis_r")
+    im = ax.imshow(show, aspect="auto", cmap="viridis_r")
     ax.set_xticks(range(piv.shape[1]))
-    ax.set_xticklabels(piv.columns, rotation=30, ha="right")
+    xlabels = ["mean" if c == "mean" else variable_label(c) for c in piv.columns]
+    ax.set_xticklabels(xlabels, rotation=30, ha="right")
     ax.set_yticks(range(piv.shape[0]))
-    ax.set_yticklabels(piv.index)
+    ylabels = ["mean" if m == "mean" else method_label(m) for m in piv.index]
+    ax.set_yticklabels(ylabels)
     for i in range(piv.shape[0]):
         for j in range(piv.shape[1]):
-            val = piv.iloc[i, j]
+            val = raw[i, j]
             if np.isfinite(val):
-                ax.text(j, i, f"{int(val)}", ha="center", va="center", fontsize=9, color="white")
+                weight = "bold" if i == 0 or j == 0 else "normal"
+                txt = f"{val:.1f}" if i == 0 or j == 0 else f"{int(val)}"
+                ax.text(j, i, txt, ha="center", va="center", fontsize=9,
+                        color="white", fontweight=weight)
     fig.colorbar(im, ax=ax, label="rank (1 = best RMSE)")
     ax.set_title(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -963,7 +1031,7 @@ def plot_best_vs_idw(df, split, best, out: Path, title: str,
         _add_cbar(fig, hb, ax)
     fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -987,19 +1055,19 @@ def plot_residual_hist_vs(df, split, ref, out: Path, title: str,
         bins = 60
         ax.hist(ref_r, bins=bins, density=True, alpha=0.45, color="#7f7f7f", label=ref,
                 range=res_lim)
-        ax.hist(res, bins=bins, density=True, alpha=0.55, color=_color(method), label=method,
+        ax.hist(res, bins=bins, density=True, alpha=0.55, color=_color(method), label=method_label(method),
                 range=res_lim)
         ax.axvline(0, color="k", lw=0.7, ls="--")
         if res_lim is not None:
             ax.set_xlim(res_lim)
-        ax.set_title(f"{title} | {method}")
+        ax.set_title(f"{title} | {method_label(method)}")
         ax.set_xlabel("residual")
         ax.set_ylabel("density")
         ax.legend(fontsize=8, frameon=False)
         ax.grid(alpha=0.25)
         fig.tight_layout()
         dest = out.with_name(out.stem + f"_{method}" + out.suffix)
-        fig.savefig(dest, dpi=140)
+        fig.savefig(dest, dpi=DPI)
         plt.close(fig)
 
 
@@ -1039,10 +1107,10 @@ def plot_residual_vs_obs(df, split, ref, out: Path, title: str,
             ax.set_xlabel("observed")
             ax.set_ylabel("residual")
             _add_cbar(fig, hb, ax)
-        fig.suptitle(f"{title} | {method}")
+        fig.suptitle(f"{title} | {method_label(method)}")
         fig.tight_layout()
         dest = out.with_name(out.stem + f"_{method}" + out.suffix)
-        fig.savefig(dest, dpi=140)
+        fig.savefig(dest, dpi=DPI)
         plt.close(fig)
 
 
@@ -1075,7 +1143,7 @@ def plot_residual_obs_grid(df: pd.DataFrame, split: str, title: str, out: Path,
             ax.set_ylim(res_lim)
         ax.axhline(0, color="k", lw=0.7, ls="--", zorder=3)
         _annotate_scores(ax, g.observed, g.predicted)
-        ax.set_title(method)
+        ax.set_title(method_label(method))
         ax.set_xlabel("observed")
         ax.set_ylabel("residual")
         _add_cbar(fig, hb, ax)
@@ -1083,7 +1151,7 @@ def plot_residual_obs_grid(df: pd.DataFrame, split: str, title: str, out: Path,
         ax.axis("off")
     fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=140)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1120,10 +1188,10 @@ def plot_scatter_vs(df, split, ref, out: Path, title: str,
             ax.set_ylabel("predicted")
             ax.set_aspect("equal", adjustable="box")
             _add_cbar(fig, hb, ax)
-        fig.suptitle(f"{title} | {method}")
+        fig.suptitle(f"{title} | {method_label(method)}")
         fig.tight_layout()
         dest = out.with_name(out.stem + f"_{method}" + out.suffix)
-        fig.savefig(dest, dpi=140)
+        fig.savefig(dest, dpi=DPI)
         plt.close(fig)
 
 
@@ -1142,7 +1210,7 @@ def plot_by_calendar_month(df, split, metric, title, out: Path):
         if not rows:
             continue
         xs, ys = zip(*sorted(rows))
-        ax.plot(xs, ys, marker="o", ms=4, lw=1.3, label=method, color=_color(method))
+        ax.plot(xs, ys, marker="o", ms=4, lw=1.3, label=method_label(method), color=_color(method))
     ax.set_xticks(range(1, 13))
     ax.set_xlabel("month")
     ax.set_ylabel(metric.upper())
@@ -1150,7 +1218,7 @@ def plot_by_calendar_month(df, split, metric, title, out: Path):
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1166,13 +1234,13 @@ def plot_by_year(df, split, title, out: Path):
         for y, gy in g.groupby("year"):
             rows.append((y, float(np.sqrt(np.mean((gy.predicted - gy.observed) ** 2)))))
         xs, ys = zip(*sorted(rows))
-        ax.plot(xs, ys, marker="o", ms=5, lw=1.3, label=method, color=_color(method))
+        ax.plot(xs, ys, marker="o", ms=5, lw=1.3, label=method_label(method), color=_color(method))
     ax.set_ylabel("RMSE")
     ax.set_title(title)
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1189,7 +1257,7 @@ def plot_elev_curve(df, split, title, out: Path):
             rows.append((str(band), float(np.sqrt(np.mean((gb.predicted - gb.observed) ** 2)))))
         if not rows:
             continue
-        ax.plot(range(len(rows)), [r[1] for r in rows], marker="o", lw=1.3, label=method, color=_color(method))
+        ax.plot(range(len(rows)), [r[1] for r in rows], marker="o", lw=1.3, label=method_label(method), color=_color(method))
         ax.set_xticks(range(len(rows)))
         ax.set_xticklabels([r[0] for r in rows], rotation=30, ha="right")
     ax.set_ylabel("RMSE")
@@ -1197,7 +1265,7 @@ def plot_elev_curve(df, split, title, out: Path):
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1237,10 +1305,10 @@ def plot_residual_vs_elev(df, split, ref, out: Path, title: str,
             ax.set_xlabel("elevation (m)")
             ax.set_ylabel("residual")
             _add_cbar(fig, hb, ax)
-        fig.suptitle(f"{title} | {method}")
+        fig.suptitle(f"{title} | {method_label(method)}")
         fig.tight_layout()
         dest = out.with_name(out.stem + f"_{method}" + out.suffix)
-        fig.savefig(dest, dpi=140)
+        fig.savefig(dest, dpi=DPI)
         plt.close(fig)
 
 
@@ -1273,7 +1341,7 @@ def plot_valley_mountain(df, split, title, out: Path):
         ax.grid(axis="y", alpha=0.3)
     fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1424,10 +1492,151 @@ def plot_spatial_rmse(df, split, title, out: Path):
                        edgecolors="black", linewidths=0.3, transform=ccrs.PlateCarree(), zorder=6)
         cb = fig.colorbar(sc, ax=ax, fraction=0.03, pad=0.02)
         cb.set_label("station RMSE")
-        ax.set_title(f"{title} | {method}", fontsize=11)
-        fig.savefig(out.with_name(f"{stem}_{method}.png"), dpi=160, bbox_inches="tight", facecolor="white")
+        ax.set_title(f"{title} | {method_label(method)}", fontsize=11)
+        fig.savefig(out.with_name(f"{stem}_{method}.png"), dpi=DPI, bbox_inches="tight", facecolor="white")
         plt.close(fig)
 
+
+def _station_attrs(df: pd.DataFrame) -> pd.DataFrame:
+    """Attach TPI, elev_above_valley, and station count within 10 km."""
+    if "station_name" not in df.columns:
+        return df
+    out = df
+    need = [c for c in ("tpi", "elev_above_valley") if c not in out.columns]
+    if need:
+        terrain = get_station_terrain_path()
+        if terrain.exists():
+            try:
+                cols = ["station_name"] + [c for c in ("tpi", "elev_above_valley") if c not in out.columns]
+                sta = pd.read_parquet(terrain, columns=cols).drop_duplicates("station_name")
+                out = out.merge(sta, on="station_name", how="left")
+            except Exception:
+                pass
+    if "n_sta_10km" not in out.columns and {"x", "y"}.issubset(out.columns):
+        xy = out[["station_name", "x", "y"]].dropna().drop_duplicates("station_name")
+        if len(xy) >= 2:
+            from scipy.spatial import cKDTree
+            pts = xy[["x", "y"]].to_numpy()
+            tree = cKDTree(pts)
+            counts = np.array([len(tree.query_ball_point(p, 10_000)) - 1 for p in pts])
+            counts = pd.DataFrame({"station_name": xy["station_name"].to_numpy(),
+                                   "n_sta_10km": counts})
+            out = out.merge(counts, on="station_name", how="left")
+    return out
+
+
+def plot_station_performance(df: pd.DataFrame, split: str, method: str,
+                             var: str, time_res: str, out_dir: Path):
+    """Station RMSE against TPI, nearby-station count, and height above valley."""
+    part = _station_attrs(_split(df, split))
+    g = part[part["method"] == method]
+    if g.empty or "station_name" not in g.columns:
+        return
+    rows = []
+    for sta, gs in g.groupby("station_name"):
+        if len(gs) < 3:
+            continue
+        rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
+        row = {"station_name": sta, "rmse": rmse}
+        for c in ("tpi", "elev_above_valley", "n_sta_10km"):
+            if c in gs.columns:
+                row[c] = gs[c].iloc[0]
+        rows.append(row)
+    if not rows:
+        return
+    sta = pd.DataFrame(rows)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    specs = [
+        ("tpi", "TPI", "station_rmse_by_tpi.png"),
+        ("n_sta_10km", "stations within 10 km", "station_rmse_by_n10km.png"),
+        ("elev_above_valley", "elevation above valley floor (m)", "station_rmse_by_elev_valley.png"),
+    ]
+    for col, xlabel, fname in specs:
+        if col not in sta.columns or sta[col].notna().sum() < 5:
+            continue
+        sub = sta.dropna(subset=[col, "rmse"])
+        fig, ax = plt.subplots(figsize=(7.2, 4.4))
+        ax.scatter(sub[col], sub["rmse"], s=12, alpha=0.55, color=method_color(method),
+                   edgecolors="none")
+        # Binned mean as a guide.
+        try:
+            bins = pd.qcut(sub[col], q=min(8, sub[col].nunique()), duplicates="drop")
+            means = sub.groupby(bins, observed=True)["rmse"].mean()
+            centers = sub.groupby(bins, observed=True)[col].mean()
+            ax.plot(centers, means, color="k", lw=1.4, marker="o", ms=4, label="bin mean")
+            ax.legend(frameon=False, fontsize=8)
+        except Exception:
+            pass
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel("station RMSE")
+        ax.set_title(make_title(var, f"station RMSE by {xlabel}", method, time_res))
+        ax.grid(axis="y", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(out_dir / fname, dpi=DPI)
+        plt.close(fig)
+
+
+def plot_station_seasonal(df: pd.DataFrame, split: str, method: str,
+                          var: str, time_res: str, out_dir: Path):
+    """Seasonal RMSE for stations grouped by TPI and by elevation above valley.
+
+    Stations are split into terciles of each attribute. For each tercile the
+    RMSE is computed per season from the timestamps that fall in that season.
+    """
+    part = _station_attrs(_split(df, split))
+    g = part[part["method"] == method]
+    if g.empty or "time" not in g.columns or "station_name" not in g.columns:
+        return
+    g = g.copy()
+    g["season"] = season_of(g["time"])
+    # One attribute value per station.
+    attrs = (g.groupby("station_name")[["tpi", "elev_above_valley"]]
+               .first()
+               .reset_index())
+    g = g.merge(attrs, on="station_name", suffixes=("", "_sta"))
+    for col in ("tpi", "elev_above_valley"):
+        if f"{col}_sta" in g.columns:
+            g[col] = g[f"{col}_sta"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    specs = [
+        ("tpi", "TPI tercile", "station_rmse_tpi_by_season.png"),
+        ("elev_above_valley", "elev. above valley tercile", "station_rmse_elev_valley_by_season.png"),
+    ]
+    for col, label, fname in specs:
+        if col not in g.columns or g[col].notna().sum() < 9:
+            continue
+        sub = g.dropna(subset=[col, "season"])
+        try:
+            sub = sub.copy()
+            sub["bin"] = pd.qcut(sub[col], q=3, labels=["low", "mid", "high"], duplicates="drop")
+        except Exception:
+            continue
+        if sub["bin"].nunique() < 2:
+            continue
+        fig, ax = plt.subplots(figsize=(7.2, 4.4))
+        seasons = [s for s in SEASON_ORDER if s in set(sub["season"])]
+        x = np.arange(len(seasons))
+        for b in ["low", "mid", "high"]:
+            ys = []
+            for s in seasons:
+                chunk = sub[(sub["bin"] == b) & (sub["season"] == s)]
+                if len(chunk) < 3:
+                    ys.append(np.nan)
+                else:
+                    ys.append(float(np.sqrt(np.mean((chunk.predicted - chunk.observed) ** 2))))
+            if np.all(np.isnan(ys)):
+                continue
+            ax.plot(x, ys, marker="o", ms=5, lw=1.4, label=f"{label} {b}")
+        ax.set_xticks(x)
+        ax.set_xticklabels(seasons)
+        ax.set_ylabel("RMSE")
+        ax.set_xlabel("season")
+        ax.set_title(make_title(var, f"RMSE by season, {label}", method, time_res))
+        ax.legend(frameon=False, fontsize=8)
+        ax.grid(axis="y", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(out_dir / fname, dpi=DPI)
+        plt.close(fig)
 
 
 def plot_by_obs_bin(df, split, metric, title, out: Path):
@@ -1449,7 +1658,7 @@ def plot_by_obs_bin(df, split, metric, title, out: Path):
                 vals.append(float(np.sqrt(np.mean((gb.predicted - gb.observed) ** 2))))
             else:
                 vals.append(float(np.mean(gb.predicted - gb.observed)))
-        ax.bar(x + i * w, vals, w, label=method, color=_color(method))
+        ax.bar(x + i * w, vals, w, label=method_label(method), color=_color(method))
     ax.set_xticks(x + w * (len(methods) - 1) / 2)
     ax.set_xticklabels([str(b) for b in bins], rotation=30, ha="right", fontsize=8)
     ax.set_xlabel("region")
@@ -1458,7 +1667,7 @@ def plot_by_obs_bin(df, split, metric, title, out: Path):
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1483,7 +1692,7 @@ def plot_binned_residual(df, split, ref, out: Path, title: str):
             ye.append(float(r.std()))
         if not xs:
             continue
-        ax.errorbar(xs, ys, yerr=ye, marker="o", lw=1.2, label=method, color=_color(method), capsize=2)
+        ax.errorbar(xs, ys, yerr=ye, marker="o", lw=1.2, label=method_label(method), color=_color(method), capsize=2)
     ax.axhline(0, color="k", lw=0.7, ls="--")
     ax.set_xticks(range(len(bins)))
     ax.set_xticklabels([str(b) for b in bins], rotation=30, ha="right", fontsize=8)
@@ -1493,7 +1702,7 @@ def plot_binned_residual(df, split, ref, out: Path, title: str):
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    fig.savefig(out, dpi=160)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1507,19 +1716,18 @@ def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str, time_res:
     if sub[sub["method"] == method].empty or sub[sub["method"] == "IDW"].empty:
         return
     plot_residual_hist_vs(sub, split, "IDW", out_dir / "residual_hist_vs_idw.png",
-                          f"{var} residual | {method} vs IDW", var=var, time_res=time_res)
+                          make_title(var, "residual vs IDW", method, time_res), var=var, time_res=time_res)
     plot_scatter_vs(sub, split, "IDW", out_dir / "scatter_vs_idw.png",
-                    f"{var} obs-pred | {method} vs IDW", var=var, time_res=time_res)
+                    make_title(var, "obs-pred vs IDW", method, time_res), var=var, time_res=time_res)
     plot_residual_vs_obs(sub, split, "IDW", out_dir / "residual_vs_obs_idw.png",
-                         f"{var} residual vs obs | {method} vs IDW", var=var, time_res=time_res)
-    plot_by_calendar_month(sub, split, "me", f"{var} ME by month | {method} vs IDW",
+                         make_title(var, "residual vs obs vs IDW", method, time_res), var=var, time_res=time_res)
+    plot_by_calendar_month(sub, split, "me", make_title(var, "ME by month vs IDW", method, time_res),
                            out_dir / "me_by_month_vs_idw.png")
     if "elev" in sub.columns:
         plot_grouped_pair = sub
-        # elevation RMSE bars for the pair
-        plot_elev_curve(plot_grouped_pair, split, f"{var} RMSE by elevation | {method} vs IDW",
+        plot_elev_curve(plot_grouped_pair, split, make_title(var, "RMSE by elevation vs IDW", method, time_res),
                         out_dir / "rmse_by_elev_vs_idw.png")
-    plot_by_obs_bin(sub, split, "rmse", f"{var} RMSE by region | {method} vs IDW",
+    plot_by_obs_bin(sub, split, "rmse", make_title(var, "RMSE by region vs IDW", method, time_res),
                     out_dir / "rmse_by_region_vs_idw.png")
 
 
@@ -1567,27 +1775,7 @@ def plot_station_timeseries(df, split, method, var, out_dir: Path,
         return segments
 
     def _style_xticks(ax, times):
-        if times.empty:
-            return
-        tmin, tmax = times.min(), times.max()
-        if time_res == "monthly":
-            ticks = pd.date_range(tmin.replace(day=1), tmax, freq="MS")
-            ax.set_xticks(ticks)
-            labels = [t.strftime("%b") if i % 2 == 0 else "" for i, t in enumerate(ticks)]
-            ax.set_xticklabels(labels, fontsize=6, rotation=45, ha="right")
-        elif time_res == "weekly":
-            ticks = pd.date_range(tmin, tmax, freq="2W")
-            ax.set_xticks(ticks)
-            ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
-        elif time_res == "daily":
-            ticks = pd.date_range(tmin, tmax, freq="MS")
-            ax.set_xticks(ticks)
-            labels = [t.strftime("%b") if i % 2 == 0 else "" for i, t in enumerate(ticks)]
-            ax.set_xticklabels(labels, fontsize=6, rotation=45, ha="right")
-        else:  # six_hourly
-            ticks = pd.date_range(tmin, tmax, freq="W")
-            ax.set_xticks(ticks)
-            ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
+        style_time_axis(ax, times, time_res)
 
     def _plot_group(stations, tag, ncols=5):
         n = len(stations)
@@ -1616,9 +1804,9 @@ def plot_station_timeseries(df, split, method, var, out_dir: Path,
         for i in range(n, nrows * ncols):
             r, c = divmod(i, ncols)
             axes[r, c].axis("off")
-        fig.suptitle(f"{var} | {method} | {tag} stations")
+        fig.suptitle(make_title(var, f"{tag} stations", method, time_res))
         fig.tight_layout()
-        fig.savefig(out_dir / f"{split}_station_timeseries_{tag}.png", dpi=140, bbox_inches="tight")
+        fig.savefig(out_dir / f"{split}_station_timeseries_{tag}.png", dpi=DPI, bbox_inches="tight")
         plt.close(fig)
 
     _plot_group(best, "best")
@@ -1647,10 +1835,10 @@ def plot_method_residual_hists(resid_store: dict, best_store: dict, method: str,
                     label=best_name or "best", range=res_lim)
         if method != best_name and res.size:
             ax.hist(res, bins=bins, density=True, alpha=0.6, color=_color(method),
-                    label=method, range=res_lim)
+                    label=method_label(method), range=res_lim)
         elif res.size:
             ax.hist(res, bins=bins, density=True, alpha=0.6, color=_color(method),
-                    label=method, range=res_lim)
+                    label=method_label(method), range=res_lim)
         ax.axvline(0, color="k", lw=0.7, ls="--")
         if res_lim is not None:
             ax.set_xlim(res_lim)
@@ -1660,9 +1848,9 @@ def plot_method_residual_hists(resid_store: dict, best_store: dict, method: str,
         ax.grid(alpha=0.25)
     for ax in axes.ravel()[len(parents):]:
         ax.axis("off")
-    fig.suptitle(f"{method} residual histograms | parents | {split}")
+    fig.suptitle(make_title("", "residual histograms", method, time_res))
     fig.tight_layout()
-    fig.savefig(out, dpi=140)
+    fig.savefig(out, dpi=DPI)
     plt.close(fig)
 
 
@@ -1709,10 +1897,10 @@ def plot_method_spatial(spatial_store: dict, method: str, split: str, out: Path)
                        edgecolors="black", linewidths=0.2, transform=ccrs.PlateCarree(), zorder=6)
         cb = fig.colorbar(sc, ax=ax, fraction=0.04, pad=0.02)
         cb.ax.tick_params(labelsize=6)
-        ax.set_title(var, fontsize=9)
-    fig.suptitle(f"{method} spatial RMSE | parents | {split}")
+        ax.set_title(variable_label(var), fontsize=9)
+    fig.suptitle(make_title("", "spatial RMSE", method))
     fig.tight_layout()
-    fig.savefig(out, dpi=140, bbox_inches="tight", facecolor="white")
+    fig.savefig(out, dpi=DPI, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
@@ -1753,62 +1941,64 @@ def main():
         print_table(tab, "all")
 
         plot_bars(tab, "all", split, ["rmse", "mae", "me"],
-                  f"{var} {time_res} | {split} | error", out / f"{split}_error_bars.png")
+                  make_title(var, "error", time_res=time_res), out / f"{split}_error_bars.png")
         plot_bars(tab, "all", split, ["nse", "kge", "ccc"],
-                  f"{var} {time_res} | {split} | skill", out / f"{split}_skill_bars.png")
-        plot_grouped(tab, "season", "rmse", f"{var} RMSE by season", out / "season_rmse.png")
-        plot_grouped(tab, "season", "mae", f"{var} MAE by season", out / "season_mae.png")
-        plot_grouped(tab, "season", "me", f"{var} ME by season", out / "season_me.png")
-        plot_grouped(tab, "season", "nse", f"{var} NSE by season", out / "season_nse.png")
-        plot_grouped(tab, "elev:", "rmse", f"{var} RMSE by elevation", out / "elev_rmse.png")
-        plot_grouped(tab, "elev:", "mae", f"{var} MAE by elevation", out / "elev_mae.png")
-        plot_grouped(tab, "elev:", "me", f"{var} ME by elevation", out / "elev_me.png")
-        plot_grouped(tab, "elev:", "nse", f"{var} NSE by elevation", out / "elev_nse.png")
-        plot_taylor(df, split, f"Taylor | {var} | {split}", out / f"{split}_taylor.png")
+                  make_title(var, "skill", time_res=time_res), out / f"{split}_skill_bars.png")
+        plot_grouped(tab, "season", "rmse", make_title(var, "RMSE by season", time_res=time_res), out / "season_rmse.png")
+        plot_grouped(tab, "season", "mae", make_title(var, "MAE by season", time_res=time_res), out / "season_mae.png")
+        plot_grouped(tab, "season", "me", make_title(var, "ME by season", time_res=time_res), out / "season_me.png")
+        plot_grouped(tab, "season", "nse", make_title(var, "NSE by season", time_res=time_res), out / "season_nse.png")
+        plot_grouped(tab, "elev:", "rmse", make_title(var, "RMSE by elevation", time_res=time_res), out / "elev_rmse.png")
+        plot_grouped(tab, "elev:", "mae", make_title(var, "MAE by elevation", time_res=time_res), out / "elev_mae.png")
+        plot_grouped(tab, "elev:", "me", make_title(var, "ME by elevation", time_res=time_res), out / "elev_me.png")
+        plot_grouped(tab, "elev:", "nse", make_title(var, "NSE by elevation", time_res=time_res), out / "elev_nse.png")
+        plot_taylor(df, split, make_title(var, "Taylor", time_res=time_res), out / f"{split}_taylor.png")
         ref = args.ref if args.ref in set(df["method"]) else df["method"].iloc[0]
-        plot_skill(tab, ref, split, f"Skill vs {ref} | {var} | {split}", out / f"{split}_skill_vs_{ref}.png")
+        plot_skill(tab, ref, split, make_title(var, f"skill vs {method_label(ref)}", time_res=time_res), out / f"{split}_skill_vs_{ref}.png")
         plot_roc(df, split, var, time_res,
                  out / f"{split}_roc_vs_idw.png",
-                 f"ROC vs IDW | {var} | {split}")
-        plot_station_box(df, split, f"Station RMSE | {var} | {split}", out / f"{split}_station_rmse_box.png")
-        plot_scatter_grid(df, split, f"Obs vs pred | {var} | {split}", out / f"{split}_scatter.png",
+                 make_title(var, "ROC vs IDW", time_res=time_res))
+        plot_station_box(df, split, make_title(var, "station RMSE", time_res=time_res), out / f"{split}_station_rmse_box.png")
+        plot_scatter_grid(df, split, make_title(var, "obs vs pred", time_res=time_res), out / f"{split}_scatter.png",
                           var=var, time_res=time_res)
-        plot_residual_obs_grid(df, split, f"Residual vs obs | {var} | {split}",
+        plot_residual_obs_grid(df, split, make_title(var, "residual vs obs", time_res=time_res),
                                out / f"{split}_residual_vs_obs.png", var=var, time_res=time_res)
-        plot_monthly_rmse(df, split, f"Monthly RMSE | {var} | {split}", out / f"{split}_monthly_rmse.png")
+        plot_monthly_rmse(df, split, make_title(var, "monthly RMSE", time_res=time_res), out / f"{split}_monthly_rmse.png")
 
         # Variable-specific expansions: reference is the best method on this variable.
         best = best_method(tab, split, "rmse")
         is_wet = var.lower().startswith("precip") or var.lower().startswith("snow")
         if is_wet:
-            plot_wet_bars(tab, split, f"{var} wet scores | {split}", out / f"{split}_wet_bars.png")
+            plot_wet_bars(tab, split, make_title(var, "wet scores", time_res=time_res), out / f"{split}_wet_bars.png")
         if best:
             plot_best_vs_idw(df, split, best, out / f"{split}_best_vs_idw.png",
-                             f"{var} best ({best}) vs IDW", var=var, time_res=time_res)
+                             make_title(var, f"best ({method_label(best)}) vs IDW", time_res=time_res), var=var, time_res=time_res)
             plot_residual_hist_vs(df, split, best, out / f"{split}_residual_hist_vs_best.png",
-                                  f"{var} residual vs best ({best})", var=var, time_res=time_res)
+                                  make_title(var, f"residual vs best ({method_label(best)})", time_res=time_res), var=var, time_res=time_res)
             plot_residual_vs_obs(df, split, best, out / f"{split}_residual_vs_obs_best.png",
-                                 f"{var} residual vs obs | best={best}", var=var, time_res=time_res)
+                                 make_title(var, f"residual vs obs, best {method_label(best)}", time_res=time_res), var=var, time_res=time_res)
             plot_scatter_vs(df, split, best, out / f"{split}_scatter_vs_best.png",
-                            f"{var} obs-pred vs best ({best})", var=var, time_res=time_res)
+                            make_title(var, f"obs-pred vs best ({method_label(best)})", time_res=time_res), var=var, time_res=time_res)
             plot_residual_vs_elev(df, split, best, out / f"{split}_residual_vs_elev_best.png",
-                                  f"{var} residual vs elev | best={best}", var=var, time_res=time_res)
+                                  make_title(var, f"residual vs elev, best {method_label(best)}", time_res=time_res), var=var, time_res=time_res)
             plot_binned_residual(df, split, best, out / f"{split}_residual_by_region_vs_best.png",
-                                 f"{var} residual by region | best={best}")
-        plot_by_calendar_month(df, split, "rmse", f"{var} RMSE by month", out / f"{split}_rmse_by_month.png")
-        plot_by_calendar_month(df, split, "me", f"{var} ME by month", out / f"{split}_me_by_month.png")
-        plot_by_year(df, split, f"{var} RMSE by year", out / f"{split}_rmse_by_year.png")
-        plot_elev_curve(df, split, f"{var} RMSE by elevation", out / f"{split}_elev_rmse_curve.png")
-        plot_valley_mountain(df, split, f"{var} valley vs mountain", out / f"{split}_valley_mountain.png")
-        plot_spatial_rmse(df, split, f"{var} station RMSE", out / f"{split}_spatial_rmse.png")
-        plot_by_obs_bin(df, split, "rmse", f"{var} RMSE by region", out / f"{split}_rmse_by_region.png")
-        plot_by_obs_bin(df, split, "me", f"{var} ME by region", out / f"{split}_me_by_region.png")
+                                 make_title(var, f"residual by region, best {method_label(best)}", time_res=time_res))
+        plot_by_calendar_month(df, split, "rmse", make_title(var, "RMSE by month", time_res=time_res), out / f"{split}_rmse_by_month.png")
+        plot_by_calendar_month(df, split, "me", make_title(var, "ME by month", time_res=time_res), out / f"{split}_me_by_month.png")
+        plot_by_year(df, split, make_title(var, "RMSE by year", time_res=time_res), out / f"{split}_rmse_by_year.png")
+        plot_elev_curve(df, split, make_title(var, "RMSE by elevation", time_res=time_res), out / f"{split}_elev_rmse_curve.png")
+        plot_valley_mountain(df, split, make_title(var, "valley vs mountain", time_res=time_res), out / f"{split}_valley_mountain.png")
+        plot_spatial_rmse(df, split, make_title(var, "station RMSE", time_res=time_res), out / f"{split}_spatial_rmse.png")
+        plot_by_obs_bin(df, split, "rmse", make_title(var, "RMSE by region", time_res=time_res), out / f"{split}_rmse_by_region.png")
+        plot_by_obs_bin(df, split, "me", make_title(var, "ME by region", time_res=time_res), out / f"{split}_me_by_region.png")
 
-        # Model-specific diagnostics: each method against IDW.
+        # Model-specific diagnostics: each method against IDW, plus station performance.
         for method in methods:
             plot_method_vs_idw_set(df, split, method, out / "by_method" / method, var, time_res=time_res)
             plot_station_timeseries(df, split, method, var, out / "by_method" / method,
                                     time_res=time_res)
+            plot_station_performance(df, split, method, var, time_res, out / "by_method" / method)
+            plot_station_seasonal(df, split, method, var, time_res, out / "by_method" / method)
 
         # Rankings and subset tables.
         rank_rows = []
@@ -1875,12 +2065,12 @@ def main():
                 i = g["rmse"].idxmin()
                 best_rows.append(g.loc[i, ["variable", "method", "rmse", "nse", "kge", "ccc", "me"]])
             pd.DataFrame(best_rows).to_csv(cross_dir / "best_by_variable.csv", index=False)
-            plot_heatmap(cross, "rmse", f"RMSE | {args.time_resolution}", cross_dir / "rmse_heatmap.png", methods, variables)
-            plot_heatmap(cross, "nse", f"NSE | {args.time_resolution}", cross_dir / "nse_heatmap.png", methods, variables)
-            plot_heatmap(cross, "kge", f"KGE | {args.time_resolution}", cross_dir / "kge_heatmap.png", methods, variables)
-            plot_heatmap(cross, "ccc", f"CCC | {args.time_resolution}", cross_dir / "ccc_heatmap.png", methods, variables)
-            plot_heatmap(cross, "me", f"ME | {args.time_resolution}", cross_dir / "me_heatmap.png", methods, variables)
-            plot_rank_heatmap(cross, f"RMSE rank | {args.time_resolution}", cross_dir / "rank_heatmap.png", methods, variables)
+            plot_heatmap(cross, "rmse", make_title("", "RMSE heatmap", time_res=args.time_resolution), cross_dir / "rmse_heatmap.png", methods, variables)
+            plot_heatmap(cross, "nse", make_title("", "NSE heatmap", time_res=args.time_resolution), cross_dir / "nse_heatmap.png", methods, variables)
+            plot_heatmap(cross, "kge", make_title("", "KGE heatmap", time_res=args.time_resolution), cross_dir / "kge_heatmap.png", methods, variables)
+            plot_heatmap(cross, "ccc", make_title("", "CCC heatmap", time_res=args.time_resolution), cross_dir / "ccc_heatmap.png", methods, variables)
+            plot_heatmap(cross, "me", make_title("", "ME heatmap", time_res=args.time_resolution), cross_dir / "me_heatmap.png", methods, variables)
+            plot_rank_heatmap(cross, make_title("", "RMSE rank heatmap", time_res=args.time_resolution), cross_dir / "rank_heatmap.png", methods, variables)
             plot_region_map(cross_dir / "regions_west_east.png")
             print(f"wrote overview {cross_dir}", flush=True)
 

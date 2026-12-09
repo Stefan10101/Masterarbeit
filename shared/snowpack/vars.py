@@ -10,9 +10,9 @@ DENSITY_CLIP = (50.0, 550.0)
 
 # event / pack presence threshold used by two-step
 TRACE = {
-    "slr": {"half_hourly": 2.0, "daily": 2.0, "weekly": 2.0, "monthly": 2.0, "seasonal": 2.0},
-    "swe": {"half_hourly": 1.0, "daily": 1.0, "weekly": 1.0, "monthly": 1.0, "seasonal": 2.0},
-    "snow_density": {"half_hourly": 50.0, "daily": 50.0, "weekly": 50.0, "monthly": 50.0, "seasonal": 50.0},
+    "slr": {"six_hourly": 2.0, "half_hourly": 2.0, "daily": 2.0, "weekly": 2.0, "monthly": 2.0, "seasonal": 2.0},
+    "swe": {"six_hourly": 1.0, "half_hourly": 1.0, "daily": 1.0, "weekly": 1.0, "monthly": 1.0, "seasonal": 2.0},
+    "snow_density": {"six_hourly": 50.0, "half_hourly": 50.0, "daily": 50.0, "weekly": 50.0, "monthly": 50.0, "seasonal": 50.0},
 }
 
 

@@ -37,6 +37,7 @@ sys.path.insert(0, str(CODE_DIR))
 
 from paths import DATA_ROOT, get_dem_path, get_metadata_path, get_aggregated_data_path
 from shared.splits.evaluation_sets import stations_inside_domain, holdout_path
+from shared.plotting.labels import variable_label, DPI
 
 # ---------------------------------------------------------------------------
 # Config
@@ -296,7 +297,7 @@ def fine_counts(values, bin_width, align="left"):
 
 
 def save(fig, path):
-    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
+    fig.savefig(path, dpi=DPI, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     logger.info(f"Saved {path.name}")
 
@@ -487,7 +488,8 @@ def plot_variables_pie(stations: pd.DataFrame):
             fontsize=10, color="#555555")
     ax.set_title(
         "Proportion of Stations by Number of Variables Measured\n"
-        "(5 variables: Precip, Snow, RH, Temp, Wind)",
+        f"(5 variables: {variable_label('precip_sum')}, {variable_label('snow_mean')}, "
+        f"{variable_label('rh_mean')}, {variable_label('temp_mean')}, {variable_label('wind_mean')})",
         fontsize=12, pad=18,
     )
     save(fig, PLOT_DIR / "03c_variables_pie.png")
@@ -709,13 +711,13 @@ def plot_elev_diff(stations: pd.DataFrame):
 
 # Columns for the density pairs plot (all parent variables, daily aggregate)
 PAIR_COLS = [
-    ("temp_mean", "Temperature (°C)"),
-    ("rh_mean", "Relative Humidity (%)"),
-    ("precip_sum", "Precipitation (mm)"),
-    ("snow_mean", "Snow Height (cm)"),
-    ("wind_mean", "Wind Speed (m/s)"),
-    ("slr", "SLR (–)"),
-    ("swe", "SWE (mm)"),
+    ("temp_mean", variable_label("temp_mean", with_unit=True)),
+    ("rh_mean", variable_label("rh_mean", with_unit=True)),
+    ("precip_sum", variable_label("precip_sum", with_unit=True)),
+    ("snow_mean", variable_label("snow_mean", with_unit=True)),
+    ("wind_mean", variable_label("wind_mean", with_unit=True)),
+    ("slr", variable_label("slr", with_unit=True)),
+    ("swe", variable_label("swe", with_unit=True)),
 ]
 
 

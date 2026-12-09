@@ -25,6 +25,20 @@ from rasterio.enums import Resampling
 from rasterio.transform import from_bounds
 from rasterio.warp import reproject
 
+# Ensure CODE is on path so shared.plotting.labels can be imported
+def _find_code_dir() -> Path:
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "paths.py").exists():
+            return parent
+    raise RuntimeError("Could not locate CODE/paths.py")
+
+_CODE = _find_code_dir()
+if str(_CODE) not in sys.path:
+    sys.path.insert(0, str(_CODE))
+
+from shared.plotting.labels import DOMAIN_LABEL, MAP_DPI  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -354,7 +368,7 @@ def make_clc_figure(peri, main_extent, dpi):
             title_fontsize=9,
         )
         leg_png = OUT_DIR / "overview_landcover_legend.png"
-        fig_leg.savefig(str(leg_png), dpi=200, bbox_inches="tight", facecolor="white")
+        fig_leg.savefig(str(leg_png), dpi=MAP_DPI, bbox_inches="tight", facecolor="white")
         print(f"Saved: {leg_png}")
         plt.close(fig_leg)
     else:
@@ -374,11 +388,11 @@ def make_clc_figure(peri, main_extent, dpi):
     plt.close(fig)
 
 
-def main(dpi: int = 400):
-    print("Loading Alpine Convention perimeter...")
+def main(dpi: int = MAP_DPI):
+    print(f"Loading {DOMAIN_LABEL}...")
     peri = load_alpine_perimeter()
     minx, miny, maxx, maxy = peri.total_bounds
-    print(f"Alpine Convention lon/lat bounds: ({minx:.2f}, {miny:.2f}, {maxx:.2f}, {maxy:.2f})")
+    print(f"{DOMAIN_LABEL} lon/lat bounds: ({minx:.2f}, {miny:.2f}, {maxx:.2f}, {maxy:.2f})")
 
     main_extent = domain_extent(peri, buffer_km=100.0, pad_deg=0.35)
     print(f"Map extent (domain + pad): lon {main_extent[0]:.2f}–{main_extent[1]:.2f}, "

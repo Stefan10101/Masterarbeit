@@ -52,8 +52,8 @@ from shared.time_res import add_hours_arg, add_time_res_arg, apply_time_res, var
 
 
 TRACE = {
-    "precip_sum": {"half_hourly": 0.05, "daily": 0.1, "weekly": 0.7, "monthly": 1.0},
-    "snow_mean": {"half_hourly": 0.5, "daily": 0.5, "weekly": 1.0, "monthly": 1.0},
+    "precip_sum": {"six_hourly": 0.2, "half_hourly": 0.05, "daily": 0.1, "weekly": 0.7, "monthly": 1.0},
+    "snow_mean": {"six_hourly": 0.5, "half_hourly": 0.5, "daily": 0.5, "weekly": 1.0, "monthly": 1.0},
 }
 MAX_TIMES_DEFAULT = 400
 PREFIX_MARGIN = 0.20  # drop combos > 20 % worse than best after the prefix
@@ -277,7 +277,7 @@ def main():
         alive = None  # None = all combos; set = survivors after prefix filter
         prefix_done = False
         # Mode-stability patience stays active independently of the combo filter.
-        early = args.early_stop or time_res in ("daily", "half_hourly")
+        early = args.early_stop or time_res in ("daily", "six_hourly", "half_hourly")
         patience = args.patience
         min_times = max(30, patience)
         stable = None

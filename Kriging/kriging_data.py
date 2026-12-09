@@ -34,6 +34,7 @@ VAR_TO_REGIME = {
 }
 
 DEFAULT_TRACE = {
+    "six_hourly": 0.2,
     "half_hourly": 0.05,
     "daily": 0.1,
     "weekly": 0.7,
@@ -43,6 +44,7 @@ DEFAULT_TRACE = {
 
 # snow height units follow the aggregated column (cm in the station pipeline)
 DEFAULT_TRACE_SNOW = {
+    "six_hourly": 0.5,
     "half_hourly": 0.5,
     "daily": 0.5,
     "weekly": 1.0,
@@ -79,6 +81,7 @@ def time_col_name(cfg, time_res):
             "weekly": "year_week",
             "daily": "date",
             "monthly": "year_month",
+            "six_hourly": "timestamp",
             "half_hourly": "timestamp",
         }.get(time_res, "time")
 

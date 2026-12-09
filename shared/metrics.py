@@ -101,8 +101,8 @@ VARIABLE_STD: Dict[Tuple[str, str], float] = {
 
 # Wet-day / presence trace (mm or equivalent) used for frequency scores
 TRACE: Dict[str, Dict[str, float]] = {
-    "precip_sum": {"half_hourly": 0.05, "daily": 0.1, "weekly": 0.7, "monthly": 1.0},
-    "snow_mean": {"half_hourly": 0.5, "daily": 0.5, "weekly": 1.0, "monthly": 1.0},
+    "precip_sum": {"six_hourly": 0.2, "half_hourly": 0.05, "daily": 0.1, "weekly": 0.7, "monthly": 1.0},
+    "snow_mean": {"six_hourly": 0.5, "half_hourly": 0.5, "daily": 0.5, "weekly": 1.0, "monthly": 1.0},
 }
 
 _VAR_ALIAS = {

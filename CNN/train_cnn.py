@@ -98,7 +98,7 @@ def grid_index(x, y, gx, gy):
 
 
 def is_subdaily(panel, time_res: str | None = None) -> bool:
-    if time_res == "half_hourly":
+    if time_res in ("six_hourly", "half_hourly"):
         return True
     if time_res in ("daily", "weekly", "monthly", "seasonal"):
         return False

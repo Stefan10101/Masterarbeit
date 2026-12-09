@@ -98,6 +98,7 @@ def get_time_column(time_resolution: str) -> str:
             "weekly": "year_week",
             "daily": "date",
             "monthly": "year_month",
+            "six_hourly": "timestamp",
             "half_hourly": "timestamp",
         }.get(time_resolution, "time")
 

@@ -25,11 +25,11 @@ sys.path.insert(0, str(CODE_DIR))
 SEASONAL4_MONTHS = (2, 5, 8, 11)
 
 DEFAULT_TRACE = {
-    "half_hourly": 0.05, "daily": 0.1, "weekly": 0.7,
+    "six_hourly": 0.2, "half_hourly": 0.05, "daily": 0.1, "weekly": 0.7,
     "monthly": 1.0, "seasonal": 3.0,
 }
 DEFAULT_TRACE_SNOW = {
-    "half_hourly": 0.5, "daily": 0.5, "weekly": 1.0,
+    "six_hourly": 0.5, "half_hourly": 0.5, "daily": 0.5, "weekly": 1.0,
     "monthly": 1.0, "seasonal": 2.0,
 }
 
@@ -66,7 +66,7 @@ def _time_col(cfg, time_res: str) -> str:
     except Exception:
         return {
             "weekly": "year_week", "daily": "date",
-            "monthly": "year_month", "half_hourly": "timestamp",
+            "monthly": "year_month", "six_hourly": "timestamp", "half_hourly": "timestamp",
         }.get(time_res, "time")
 
 
