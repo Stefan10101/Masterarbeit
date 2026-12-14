@@ -26,7 +26,7 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 # path setup so the script can be run from the repository root
 # ---------------------------------------------------------------------------
-CODE_DIR = Path(__file__).resolve().parents[1]
+CODE_DIR = Path(__file__).resolve().parents[2]
 if str(CODE_DIR) not in sys.path:
     sys.path.insert(0, str(CODE_DIR))
 if str(CODE_DIR / "Kriging") not in sys.path:
