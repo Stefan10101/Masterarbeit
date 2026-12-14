@@ -3,7 +3,7 @@
 
 For each parent variable and TIME_RESOLUTIONS entry:
 - original series and residual series (linear OLS on elev + coordinates)
-- empirical variogram (pooled over all timestamps)
+- empirical variogram (pooled over all timestamps, parallelized)
 - fit exponential / spherical / Gaussian; keep best by WSS
 - store practical range L, nugget, sill
 
@@ -12,21 +12,21 @@ Practical range L (distance at which gamma reaches ~95% of sill):
   exponential: 3 * range
   Gaussian: sqrt(3) * range
 
-Processes all timestamps (no subsample). Parallel over timestamps via joblib
-to use available CPU cores. No hour cut applied (data regridded to hourly;
-six_hourly is the finest aggregation of interest).
+No timestamp cap. Uses n_cores-1 workers. No half-hourly hour cut
+(full aggregated series; lowest resolution is hourly / six_hourly).
 
 Runnable from repository root (CODE/).
 """
 
 from __future__ import annotations
 
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
 
 # ---------------------------------------------------------------------------
 # path setup so the script can be run from the repository root
@@ -61,10 +61,7 @@ PARENT_VARIABLES = ("temp_mean", "precip_sum", "wind_mean", "rh_mean", "snow_mea
 FAMILIES = ("exponential", "spherical", "gaussian")
 N_LAGS = 12
 MIN_STATIONS = 15
-N_JOBS = max(1, (os.cpu_count() or 8) - 1) if 'os' in dir() else 8  # set properly below
-
-import os
-N_JOBS = max(1, (os.cpu_count() or 8) - 1)
+N_JOBS = max(1, (os.cpu_count() or 1) - 1)
 
 TIME_COL_CANDIDATES = {
     "monthly": ("year_month", "time", "timestamp"),
@@ -115,12 +112,12 @@ def detect_time_col(df: pd.DataFrame, aggregation: str) -> str:
     raise KeyError(f"no time column found for {aggregation}: {list(df.columns)}")
 
 
-def _residual_one(g: pd.DataFrame, var: str) -> pd.DataFrame:
-    """Compute residual for one timestamp group."""
-    g = g.dropna(subset=[var, "x", "y", "elev"]).copy()
+def _residual_one(args):
+    """Worker: residual for one timestamp group. Returns (time, residual array or None)."""
+    t, g, var = args
+    g = g.dropna(subset=[var, "x", "y", "elev"])
     if len(g) < MIN_STATIONS:
-        g["resid"] = np.nan
-        return g
+        return t, None
     st, _ = _standardize_fit(g["x"].to_numpy(), g["y"].to_numpy(), g["elev"].to_numpy())
     X = build_design(
         st["x"], st["y"], st["elev"],
@@ -130,19 +127,55 @@ def _residual_one(g: pd.DataFrame, var: str) -> pd.DataFrame:
         "linear",
     )
     beta, _ = fit_ols(X, g[var].to_numpy(dtype=np.float64))
-    g["resid"] = g[var].to_numpy(dtype=np.float64) - (X @ beta)
-    return g
+    resid = g[var].to_numpy(dtype=np.float64) - (X @ beta)
+    return t, resid
 
 
 def residualize(df: pd.DataFrame, var: str) -> pd.DataFrame:
     """Per-timestamp linear OLS residual on standardized x, y, elev (parallel)."""
-    groups = [g for _, g in df.groupby("time", sort=False)]
+    groups = [(t, g, var) for t, g in df.groupby("time", sort=False)]
     if not groups:
         return df.assign(resid=np.nan)
-    pieces = Parallel(n_jobs=N_JOBS, prefer="threads")(
-        delayed(_residual_one)(g, var) for g in groups
-    )
-    return pd.concat(pieces, ignore_index=True)
+    with ProcessPoolExecutor(max_workers=N_JOBS) as ex:
+        results = list(ex.map(_residual_one, groups))
+    resid_map = {t: r for t, r in results if r is not None}
+    pieces = []
+    for t, g in df.groupby("time", sort=False):
+        g = g.copy()
+        if t in resid_map and len(g) == len(resid_map[t]):
+            g["resid"] = resid_map[t]
+        else:
+            g["resid"] = np.nan
+        pieces.append(g)
+    return pd.concat(pieces, ignore_index=True) if pieces else df.assign(resid=np.nan)
+
+
+def _emp_one(args):
+    """Worker: empirical variogram for one timestamp."""
+    coords, values = args
+    if len(values) < MIN_STATIONS:
+        return None
+    return empirical_variogram(coords, values, n_lags=N_LAGS)
+
+
+def compute_series(df: pd.DataFrame, value_col: str) -> dict | None:
+    """Pool empirical variograms across all timestamps (parallel) and fit best family."""
+    tasks = []
+    for _, g in df.groupby("time", sort=False):
+        g = g.dropna(subset=[value_col, "x", "y"])
+        if len(g) < MIN_STATIONS:
+            continue
+        coords = np.column_stack([g["x"].to_numpy(), g["y"].to_numpy()])
+        values = g[value_col].to_numpy(dtype=np.float64)
+        tasks.append((coords, values))
+    if not tasks:
+        return None
+    with ProcessPoolExecutor(max_workers=N_JOBS) as ex:
+        fields = [f for f in ex.map(_emp_one, tasks) if f is not None]
+    if not fields:
+        return None
+    pooled = pool_empirical(fields, n_lags=N_LAGS)
+    return fit_best(pooled)
 
 
 def fit_best(emp: dict) -> dict | None:
@@ -158,31 +191,6 @@ def fit_best(emp: dict) -> dict | None:
         if best is None or fit["wss"] < best["wss"]:
             best = fit
     return best
-
-
-def _emp_one(g: pd.DataFrame, value_col: str) -> dict | None:
-    """Empirical variogram for one timestamp."""
-    g = g.dropna(subset=[value_col, "x", "y"])
-    if len(g) < MIN_STATIONS:
-        return None
-    coords = np.column_stack([g["x"].to_numpy(), g["y"].to_numpy()])
-    values = g[value_col].to_numpy(dtype=np.float64)
-    return empirical_variogram(coords, values, n_lags=N_LAGS)
-
-
-def compute_series(df: pd.DataFrame, value_col: str) -> dict | None:
-    """Pool empirical variograms across all timestamps and fit the best family (parallel)."""
-    groups = [g for _, g in df.groupby("time", sort=False)]
-    if not groups:
-        return None
-    fields = Parallel(n_jobs=N_JOBS, prefer="threads")(
-        delayed(_emp_one)(g, value_col) for g in groups
-    )
-    fields = [f for f in fields if f is not None]
-    if not fields:
-        return None
-    pooled = pool_empirical(fields, n_lags=N_LAGS)
-    return fit_best(pooled)
 
 
 def process_variable_aggregation(var: str, aggregation: str, stations: pd.DataFrame) -> list[dict]:
@@ -204,8 +212,7 @@ def process_variable_aggregation(var: str, aggregation: str, stations: pd.DataFr
     df = df.merge(stations, on="station_name", how="inner")
     df = df.dropna(subset=["x", "y", "elev", var])
 
-    # No hour cut and no timestamp subsample: process all available times.
-    # Parallelization keeps wall time reasonable on multi-core hardware.
+    # no hour cut, no timestamp subsample — full series
 
     rows = []
     # original
@@ -258,7 +265,8 @@ def main() -> None:
     dest_dir = ensure_dir(get_source_root() / "network_density")
     dest = dest_dir / "variograms.parquet"
     out.to_parquet(dest, index=False)
-    print(f"wrote {len(out)} rows to {dest}")
+    out.to_csv(dest.with_suffix(".csv"), index=False)
+    print(f"wrote {len(out)} rows to {dest} and .csv")
     print(out.to_string(index=False))
 
 
