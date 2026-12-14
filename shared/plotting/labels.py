@@ -80,9 +80,6 @@ VARIABLE_MAP: Dict[str, Tuple[str, str, str]] = {
     "snow_min": ("SHmin", "Minimum Snow Height", "cm"),
     "snow_max": ("SHmax", "Maximum Snow Height", "cm"),
     # additional products present in the pipeline
-    "slr": ("SLR", "Snow Liquid Ratio", ""),
-    "slr_min": ("SLRmin", "Minimum Snow Liquid Ratio", ""),
-    "slr_max": ("SLRmax", "Maximum Snow Liquid Ratio", ""),
     "swe": ("SWE", "Snow Water Equivalent", "mm"),
     "swe_min": ("SWEmin", "Minimum Snow Water Equivalent", "mm"),
     "swe_max": ("SWEmax", "Maximum Snow Water Equivalent", "mm"),
@@ -94,7 +91,6 @@ VARIABLE_ORDER = [
     "WS", "WSmax",
     "RH",
     "SH", "SHmin", "SHmax",
-    "SLR", "SLRmin", "SLRmax",
     "SWE", "SWEmin", "SWEmax",
 ]
 
@@ -111,9 +107,6 @@ VARIABLE_CMAPS: Dict[str, str] = {
     "rh_mean": "viridis",
     "wind_mean": "viridis",
     "wind_max": "viridis",
-    "slr": "BuPu",
-    "slr_min": "BuPu",
-    "slr_max": "BuPu",
     "swe": "BuPu",
     "swe_min": "BuPu",
     "swe_max": "BuPu",

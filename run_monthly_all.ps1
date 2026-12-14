@@ -21,8 +21,8 @@ $env:WEEKLY_HOLDOUT_STAMP = Join-Path $PSScriptRoot "Output\_run_stamp\holdout_s
 python (Join-Path $PSScriptRoot "shared\splits\stamp_holdout.py")
 if ($LASTEXITCODE -ne 0) { throw "holdout stamp failed" }
 # Parents first, then children (so inherited hypers exist).
-$parents = @("precip_sum","rh_mean","slr","swe")
-$children = @("slr_min","slr_max","swe_min","swe_max")
+#$parents = @("precip_sum","temp_mean","wind_mean","rh_mean","snow_mean","swe")
+$children = @("temp_min","temp_max","wind_max","snow_max","snow_min")
 $vars = $parents + $children
 $res  = "monthly"
 $months2025 = "2025-01,2025-02,2025-03,2025-04,2025-05,2025-06,2025-07,2025-08,2025-09,2025-10,2025-11,2025-12"
@@ -38,45 +38,45 @@ function Run-Step($label, $cmd) {
 }
 
 # IDW — tune already full with --max-times 0; LLOCV hardcodes test quarters
-Run-Step "IDW tune"  "python IDW/tune_idw.py --time-resolution $res --max-times 0 --variables $($vars -join ' ')"
-Run-Step "IDW llocv" "python IDW/llocv_idw.py --time-resolution $res --variables $($vars -join ' ')"
+#Run-Step "IDW tune"  "python IDW/tune_idw.py --time-resolution $res --max-times 0 --variables $($vars -join ' ')"
+#Run-Step "IDW llocv" "python IDW/llocv_idw.py --time-resolution $res --variables $($vars -join ' ')"
 #Run-Step "IDW produce" "python IDW/produce_idw_maps.py --time-resolution $res --variables $($vars -join ' ') --months $months2025"
 
 # Kriging — needs --months all to override seasonal4 default; LLOCV hardcodes held-out x test
-Run-Step "Kriging tune"  "python Kriging/tune_kriging.py --time-resolution $res --max-times 0 --months all --variables $($vars -join ' ')"
-Run-Step "Kriging llocv" "python Kriging/llocv_kriging.py --time-resolution $res --variables $($vars -join ' ')"
+#Run-Step "Kriging tune"  "python Kriging/tune_kriging.py --time-resolution $res --max-times 0 --months all --variables $($vars -join ' ')"
+#Run-Step "Kriging llocv" "python Kriging/llocv_kriging.py --time-resolution $res --variables $($vars -join ' ')"
 #Run-Step "Kriging produce" "python Kriging/produce_kriging_maps.py --time-resolution $res --variables $($vars -join ' ') --months $months2025"
 
 # FREI — needs --months all and --score test
 foreach ($v in $vars) {
-    Run-Step "FREI tune $v"  "python FREI/tune_frei.py --time-resolution $res --max-times 0 --months all --variable $v"
-    Run-Step "FREI llocv $v" "python FREI/llocv_frei.py --time-resolution $res --score test --variable $v"
+#    Run-Step "FREI tune $v"  "python FREI/tune_frei.py --time-resolution $res --max-times 0 --months all --variable $v"
+#    Run-Step "FREI llocv $v" "python FREI/llocv_frei.py --time-resolution $res --score test --variable $v"
  #   Run-Step "FREI produce $v" "python FREI/produce_frei_maps.py --time-resolution $res --variable $v --months $months2025"
 }
 
 # GAM — needs --months all and --score test
 foreach ($v in $vars) {
-    Run-Step "GAM tune $v"  "python GAM/tune_gam.py --time-resolution $res --max-times 0 --months all --variable $v"
-    Run-Step "GAM llocv $v" "python GAM/llocv_gam.py --time-resolution $res --score test --variable $v"
+#    Run-Step "GAM tune $v"  "python GAM/tune_gam.py --time-resolution $res --max-times 0 --months all --variable $v"
+#    Run-Step "GAM llocv $v" "python GAM/llocv_gam.py --time-resolution $res --score test --variable $v"
   #  Run-Step "GAM produce $v" "python GAM/produce_gam_maps.py --time-resolution $res --variable $v --months $months2025"
 }
 
 # RFSI — tune already full with --max-times 0; LLOCV hardcodes held-out x test
-Run-Step "RFSI tune"  "python RFSI/tune_pooled.py --time-resolution $res --max-times 0 --variables $($vars -join ' ')"
-Run-Step "RFSI llocv" "python RFSI/llocv_pooled.py --time-resolution $res --variables $($vars -join ' ')"
+#Run-Step "RFSI tune"  "python RFSI/tune_pooled.py --time-resolution $res --max-times 0 --variables $($vars -join ' ')"
+#Run-Step "RFSI llocv" "python RFSI/llocv_pooled.py --time-resolution $res --variables $($vars -join ' ')"
 #Run-Step "RFSI produce" "python RFSI/produce_rfsi_maps.py --time-resolution $res --variables $($vars -join ' ') --months $months2025"
 
 # CNN — tune already full (no seasonal default); LLOCV needs --score test
 foreach ($v in $vars) {
-    Run-Step "CNN tune $v"  "python CNN/tune_cnn.py --time-resolution $res --variable $v"
-    Run-Step "CNN train $v" "python CNN/train_cnn.py --time-resolution $res --variable $v"
-    Run-Step "CNN llocv $v" "python CNN/llocv_cnn.py --time-resolution $res --score test --variable $v"
+#    Run-Step "CNN tune $v"  "python CNN/tune_cnn.py --time-resolution $res --variable $v"
+#    Run-Step "CNN train $v" "python CNN/train_cnn.py --time-resolution $res --variable $v"
+#    Run-Step "CNN llocv $v" "python CNN/llocv_cnn.py --time-resolution $res --score test --variable $v"
  #   Run-Step "CNN produce $v" "python CNN/produce_cnn_maps.py --time-resolution $res --variable $v --months $months2025"
 }
 
-# RGI — tune already full with --max-times 0; LLOCV hardcodes held-out x test
-Run-Step "RGI tune"  "python RGI/tune_rgi.py --time-resolution $res --max-times 0 --variables $($vars -join ' ')"
-Run-Step "RGI llocv" "python RGI/llocv_rgi.py --time-resolution $res --variables $($vars -join ' ')"
+## RGI — tune already full with --max-times 0; LLOCV hardcodes held-out x test
+#Run-Step "RGI tune"  "python RGI/tune_rgi.py --time-resolution $res --max-times 0 --variables $($vars -join ' ')"
+#Run-Step "RGI llocv" "python RGI/llocv_rgi.py --time-resolution $res --variables $($vars -join ' ')"
 #Run-Step "RGI produce" "python RGI/produce_rgi_maps.py --time-resolution $res --variables $($vars -join ' ') --months $months2025"
 
 # SMACNP — tune already full with --max-times 0; LLOCV hardcodes test quarters

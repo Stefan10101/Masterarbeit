@@ -761,16 +761,19 @@ def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path,
     plt.close(fig)
 
 
-def plot_monthly_rmse(df: pd.DataFrame, split: str, title: str, out: Path):
+def plot_rmse_over_time(df: pd.DataFrame, split: str, time_res: str, title: str, out: Path):
+    """RMSE time series at the native time resolution (no forced monthly aggregation)."""
     part = df[df["split"] == split] if split != "all" else df
     part = part.copy()
-    part["month"] = pd.to_datetime(part["time"]).dt.to_period("M").dt.to_timestamp()
+    part["time"] = pd.to_datetime(part["time"])
     fig, ax = plt.subplots(figsize=(11.0, 4.2))
     for method, g in part.groupby("method"):
-        ser = g.groupby("month").apply(
+        ser = g.groupby("time").apply(
             lambda x: np.sqrt(np.mean((x.predicted - x.observed) ** 2)), include_groups=False
         )
-        ax.plot(ser.index, ser.values, marker="o", ms=3, lw=1.2, label=method_label(method), color=_color(method))
+        ser = ser.sort_index()
+        ax.plot(ser.index, ser.values, marker="o", ms=2.5, lw=1.1, label=method_label(method), color=_color(method))
+    style_time_axis(ax, part["time"], time_res)
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.set_ylabel("RMSE")
     ax.set_title(title)
@@ -908,15 +911,15 @@ def plot_heatmap(tab: pd.DataFrame, metric: str, title: str, out: Path, methods,
     # Colour the body only. Mean row and column stay neutral so a scaled
     # body does not misrepresent the raw averages.
     if metric == "rmse":
-        scale = np.nanmin(show[1:, 1:], axis=0)
+        scale = np.nanmin(show[:-1, 1:], axis=0)
         scale = np.where(scale > 0, scale, np.nan)
-        show[1:, 1:] = show[1:, 1:] / scale
+        show[:-1, 1:] = show[:-1, 1:] / scale
         cmap, vmin, vmax = "viridis_r", 1.0, None
         cbar = "RMSE / best in variable"
     elif metric == "me":
-        scale = np.nanmax(np.abs(show[1:, 1:]), axis=0)
+        scale = np.nanmax(np.abs(show[:-1, 1:]), axis=0)
         scale = np.where(scale > 0, scale, np.nan)
-        show[1:, 1:] = show[1:, 1:] / scale
+        show[:-1, 1:] = show[:-1, 1:] / scale
         cmap, vmin, vmax = "RdBu_r", -1.0, 1.0
         cbar = "ME / max|ME| in variable"
     else:
@@ -924,10 +927,14 @@ def plot_heatmap(tab: pd.DataFrame, metric: str, title: str, out: Path, methods,
         vmin = 0.0 if metric in ("nse", "kge", "ccc") else None
         vmax = 1.0 if metric in ("nse", "kge", "ccc") else None
         cbar = metric_label(metric)
-    show[0, :] = np.nan
+    # Mean is last row and first column: leave them uncoloured.
+    show[-1, :] = np.nan
     show[:, 0] = np.nan
     fig, ax = plt.subplots(figsize=(1.6 * piv.shape[1] + 2.5, 0.55 * piv.shape[0] + 2.0))
     im = ax.imshow(show, aspect="auto", cmap=cmap, vmin=vmin, vmax=vmax)
+    # Thick separators so the mean row/column stand out.
+    ax.axhline(piv.shape[0] - 1.5, color="k", lw=2.0)
+    ax.axvline(0.5, color="k", lw=2.0)
     ax.set_xticks(range(piv.shape[1]))
     xlabels = ["mean" if c == "mean" else variable_label(c) for c in piv.columns]
     ax.set_xticklabels(xlabels, rotation=30, ha="right")
@@ -938,7 +945,7 @@ def plot_heatmap(tab: pd.DataFrame, metric: str, title: str, out: Path, methods,
         for j in range(piv.shape[1]):
             val = raw[i, j]
             if np.isfinite(val):
-                weight = "bold" if i == 0 or j == 0 else "normal"
+                weight = "bold" if i == piv.shape[0] - 1 or j == 0 else "normal"
                 ax.text(j, i, f"{val:.3f}", ha="center", va="center",
                         fontsize=8, fontweight=weight)
     fig.colorbar(im, ax=ax, label=cbar)
@@ -971,10 +978,14 @@ def plot_rank_heatmap(tab: pd.DataFrame, title: str, out: Path, methods, variabl
     piv.loc["mean"] = [grand] + list(var_mean)
     raw = piv.to_numpy().astype(float)
     show = raw.copy()
-    show[0, :] = np.nan
+    # Mean is last row and first column: leave them uncoloured.
+    show[-1, :] = np.nan
     show[:, 0] = np.nan
     fig, ax = plt.subplots(figsize=(1.6 * piv.shape[1] + 2.5, 0.55 * piv.shape[0] + 2.0))
     im = ax.imshow(show, aspect="auto", cmap="viridis_r")
+    # Thick separators so the mean row/column stand out.
+    ax.axhline(piv.shape[0] - 1.5, color="k", lw=2.0)
+    ax.axvline(0.5, color="k", lw=2.0)
     ax.set_xticks(range(piv.shape[1]))
     xlabels = ["mean" if c == "mean" else variable_label(c) for c in piv.columns]
     ax.set_xticklabels(xlabels, rotation=30, ha="right")
@@ -985,10 +996,11 @@ def plot_rank_heatmap(tab: pd.DataFrame, title: str, out: Path, methods, variabl
         for j in range(piv.shape[1]):
             val = raw[i, j]
             if np.isfinite(val):
-                weight = "bold" if i == 0 or j == 0 else "normal"
-                txt = f"{val:.1f}" if i == 0 or j == 0 else f"{int(val)}"
+                weight = "bold" if i == piv.shape[0] - 1 or j == 0 else "normal"
+                txt = f"{val:.1f}" if i == piv.shape[0] - 1 or j == 0 else f"{int(val)}"
+                color = "black" if i == piv.shape[0] - 1 or j == 0 else "white"
                 ax.text(j, i, txt, ha="center", va="center", fontsize=9,
-                        color="white", fontweight=weight)
+                        color=color, fontweight=weight)
     fig.colorbar(im, ax=ax, label="rank (1 = best RMSE)")
     ax.set_title(title)
     fig.tight_layout()
@@ -1195,24 +1207,19 @@ def plot_scatter_vs(df, split, ref, out: Path, title: str,
         plt.close(fig)
 
 
-def plot_by_calendar_month(df, split, metric, title, out: Path):
+def plot_metric_over_time(df, split, metric, time_res: str, title: str, out: Path):
+    """Metric time series at the native time resolution (replaces cyclic calendar-month aggregation)."""
     part = _split(df, split).copy()
-    part["cal_month"] = pd.to_datetime(part["time"]).dt.month
-    fig, ax = plt.subplots(figsize=(9.5, 4.2))
+    part["time"] = pd.to_datetime(part["time"])
+    fig, ax = plt.subplots(figsize=(11.0, 4.2))
     for method, g in part.groupby("method"):
-        rows = []
-        for m, gm in g.groupby("cal_month"):
+        def _agg(x):
             if metric == "rmse":
-                val = float(np.sqrt(np.mean((gm.predicted - gm.observed) ** 2)))
-            else:
-                val = float(np.mean(gm.predicted - gm.observed))
-            rows.append((m, val))
-        if not rows:
-            continue
-        xs, ys = zip(*sorted(rows))
-        ax.plot(xs, ys, marker="o", ms=4, lw=1.3, label=method_label(method), color=_color(method))
-    ax.set_xticks(range(1, 13))
-    ax.set_xlabel("month")
+                return float(np.sqrt(np.mean((x.predicted - x.observed) ** 2)))
+            return float(np.mean(x.predicted - x.observed))
+        ser = g.groupby("time").apply(_agg, include_groups=False).sort_index()
+        ax.plot(ser.index, ser.values, marker="o", ms=2.5, lw=1.1, label=method_label(method), color=_color(method))
+    style_time_axis(ax, part["time"], time_res)
     ax.set_ylabel(metric.upper())
     ax.set_title(title)
     ax.legend(ncol=4, fontsize=8, frameon=False)
@@ -1512,22 +1519,35 @@ def _station_attrs(df: pd.DataFrame) -> pd.DataFrame:
                 out = out.merge(sta, on="station_name", how="left")
             except Exception:
                 pass
-    if "n_sta_10km" not in out.columns and {"x", "y"}.issubset(out.columns):
+    if {"x", "y"}.issubset(out.columns):
         xy = out[["station_name", "x", "y"]].dropna().drop_duplicates("station_name")
         if len(xy) >= 2:
             from scipy.spatial import cKDTree
             pts = xy[["x", "y"]].to_numpy()
             tree = cKDTree(pts)
-            counts = np.array([len(tree.query_ball_point(p, 10_000)) - 1 for p in pts])
-            counts = pd.DataFrame({"station_name": xy["station_name"].to_numpy(),
-                                   "n_sta_10km": counts})
-            out = out.merge(counts, on="station_name", how="left")
+            # Discrete count within 10 km (kept for reference).
+            if "n_sta_10km" not in out.columns:
+                counts = np.array([len(tree.query_ball_point(p, 10_000)) - 1 for p in pts])
+                counts_df = pd.DataFrame({"station_name": xy["station_name"].to_numpy(),
+                                          "n_sta_10km": counts})
+                out = out.merge(counts_df, on="station_name", how="left")
+            # Continuous local density: inverse of mean distance to the 5 nearest stations.
+            # Higher value = denser network. Uses k=6 to exclude self.
+            if "local_density" not in out.columns and len(xy) >= 6:
+                dists, _ = tree.query(pts, k=6)
+                nn5_mean_km = dists[:, 1:6].mean(axis=1) / 1000.0
+                dens_df = pd.DataFrame({
+                    "station_name": xy["station_name"].to_numpy(),
+                    "nn5_mean_km": nn5_mean_km,
+                    "local_density": 1.0 / (nn5_mean_km + 0.5),
+                })
+                out = out.merge(dens_df, on="station_name", how="left")
     return out
 
 
 def plot_station_performance(df: pd.DataFrame, split: str, method: str,
                              var: str, time_res: str, out_dir: Path):
-    """Station RMSE against TPI, nearby-station count, and height above valley."""
+    """Station RMSE against TPI, local station density, and height above valley."""
     part = _station_attrs(_split(df, split))
     g = part[part["method"] == method]
     if g.empty or "station_name" not in g.columns:
@@ -1548,7 +1568,7 @@ def plot_station_performance(df: pd.DataFrame, split: str, method: str,
     out_dir.mkdir(parents=True, exist_ok=True)
     specs = [
         ("tpi", "TPI", "station_rmse_by_tpi.png"),
-        ("n_sta_10km", "stations within 10 km", "station_rmse_by_n10km.png"),
+        ("local_density", "local station density (1 / mean NN5 dist)", "station_rmse_by_n10km.png"),
         ("elev_above_valley", "elevation above valley floor (m)", "station_rmse_by_elev_valley.png"),
     ]
     for col, xlabel, fname in specs:
@@ -1570,6 +1590,54 @@ def plot_station_performance(df: pd.DataFrame, split: str, method: str,
         ax.set_xlabel(xlabel)
         ax.set_ylabel("station RMSE")
         ax.set_title(make_title(var, f"station RMSE by {xlabel}", method, time_res))
+        ax.grid(axis="y", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(out_dir / fname, dpi=DPI)
+        plt.close(fig)
+
+
+def plot_station_performance_all_methods(df: pd.DataFrame, split: str,
+                                          var: str, time_res: str, out_dir: Path):
+    """One plot per attribute with all methods overlaid (different colours)."""
+    part = _station_attrs(_split(df, split))
+    if part.empty or "station_name" not in part.columns:
+        return
+    rows = []
+    for (method, sta), gs in part.groupby(["method", "station_name"]):
+        if len(gs) < 3:
+            continue
+        rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
+        row = {"method": method, "station_name": sta, "rmse": rmse}
+        for c in ("tpi", "elev_above_valley", "local_density"):
+            if c in gs.columns:
+                row[c] = gs[c].iloc[0]
+        rows.append(row)
+    if not rows:
+        return
+    sta = pd.DataFrame(rows)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    specs = [
+        ("tpi", "TPI", "station_rmse_by_tpi_all_methods.png"),
+        ("local_density", "local station density (1 / mean NN5 dist)", "station_rmse_by_n10km_all_methods.png"),
+        ("elev_above_valley", "elevation above valley floor (m)", "station_rmse_by_elev_valley_all_methods.png"),
+    ]
+    methods = list(dict.fromkeys(sta["method"]))
+    for col, xlabel, fname in specs:
+        if col not in sta.columns or sta[col].notna().sum() < 5:
+            continue
+        sub = sta.dropna(subset=[col, "rmse"])
+        fig, ax = plt.subplots(figsize=(8.0, 5.0))
+        for method in methods:
+            msub = sub[sub["method"] == method]
+            if msub.empty:
+                continue
+            ax.scatter(msub[col], msub["rmse"], s=10, alpha=0.45,
+                       color=method_color(method), label=method_label(method),
+                       edgecolors="none")
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel("station RMSE")
+        ax.set_title(make_title(var, f"station RMSE by {xlabel}", time_res=time_res))
+        ax.legend(frameon=False, fontsize=8, ncol=2)
         ax.grid(axis="y", alpha=0.3)
         fig.tight_layout()
         fig.savefig(out_dir / fname, dpi=DPI)
@@ -1721,8 +1789,8 @@ def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str, time_res:
                     make_title(var, "obs-pred vs IDW", method, time_res), var=var, time_res=time_res)
     plot_residual_vs_obs(sub, split, "IDW", out_dir / "residual_vs_obs_idw.png",
                          make_title(var, "residual vs obs vs IDW", method, time_res), var=var, time_res=time_res)
-    plot_by_calendar_month(sub, split, "me", make_title(var, "ME by month vs IDW", method, time_res),
-                           out_dir / "me_by_month_vs_idw.png")
+    plot_metric_over_time(sub, split, "me", time_res, make_title(var, "ME over time vs IDW", method, time_res),
+                           out_dir / "me_over_time_vs_idw.png")
     if "elev" in sub.columns:
         plot_grouped_pair = sub
         plot_elev_curve(plot_grouped_pair, split, make_title(var, "RMSE by elevation vs IDW", method, time_res),
@@ -1732,20 +1800,199 @@ def plot_method_vs_idw_set(df, split, method, out_dir: Path, var: str, time_res:
 
 
 
+def plot_combined_figure(df, split, var, time_res, best, out: Path, n_best=5):
+    """Single multi-panel figure: (a) obs-pred grid, (b) residual-obs grid,
+    (c) RMSE over time, (d) RMSE by elevation, (e) best-station timeseries.
+    """
+    part = _split(df, split)
+    methods = list(dict.fromkeys(part["method"]))
+    n = len(methods)
+    if n == 0:
+        return
+    ncol = 3
+    nrow = int(np.ceil(n / ncol))
+
+    fig = plt.figure(figsize=(16.5, 4.0 * nrow + 7.5))
+    outer = fig.add_gridspec(3, 2, height_ratios=[nrow * 1.15, 1.05, 0.95],
+                             hspace=0.42, wspace=0.12)
+
+    # ---- (a) obs vs pred grid ----
+    gs_a = outer[0, 0].subgridspec(nrow, ncol, hspace=0.45, wspace=0.40)
+    lim = _fixed_limits(var, time_res)
+    for i, method in enumerate(methods):
+        ax = fig.add_subplot(gs_a[i // ncol, i % ncol])
+        g = part[part["method"] == method]
+        xo, yp = _finite(g.observed, g.predicted)
+        if xo.size == 0:
+            ax.axis("off")
+            continue
+        extent = (lim[0], lim[1], lim[0], lim[1]) if lim is not None else None
+        hb = _hexbin(ax, xo, yp, extent=extent, gridsize=60)
+        if lim is not None:
+            ax.set_xlim(lim)
+            ax.set_ylim(lim)
+            ax.plot(lim, lim, "r--", lw=0.8, zorder=3)
+        _annotate_scores(ax, xo, yp)
+        ax.set_title(method_label(method), fontsize=9)
+        ax.set_xlabel("observed", fontsize=8)
+        ax.set_ylabel("predicted", fontsize=8)
+        ax.tick_params(labelsize=7)
+        ax.set_aspect("equal", adjustable="box")
+        if hb is not None:
+            cbar = fig.colorbar(hb, ax=ax, shrink=0.75, pad=0.02, fraction=0.05)
+            cbar.ax.tick_params(labelsize=6)
+    for i in range(n, nrow * ncol):
+        fig.add_subplot(gs_a[i // ncol, i % ncol]).axis("off")
+    fig.text(0.02, 0.66, "(a)", fontsize=14, fontweight="bold", transform=fig.transFigure)
+
+    # ---- (b) residual vs obs grid ----
+    gs_b = outer[0, 1].subgridspec(nrow, ncol, hspace=0.45, wspace=0.40)
+    res_lim = _fixed_residual(var, time_res)
+    for i, method in enumerate(methods):
+        ax = fig.add_subplot(gs_b[i // ncol, i % ncol])
+        g = part[part["method"] == method]
+        xo, res = _finite(g.observed, g.predicted - g.observed)
+        if xo.size == 0:
+            ax.axis("off")
+            continue
+        extent = None
+        if lim is not None and res_lim is not None:
+            extent = (lim[0], lim[1], res_lim[0], res_lim[1])
+        hb = _hexbin(ax, xo, res, extent=extent, gridsize=60)
+        if lim is not None:
+            ax.set_xlim(lim)
+        if res_lim is not None:
+            ax.set_ylim(res_lim)
+        ax.axhline(0, color="k", lw=0.6, ls="--", zorder=3)
+        _annotate_scores(ax, g.observed, g.predicted)
+        ax.set_title(method_label(method), fontsize=9)
+        ax.set_xlabel("observed", fontsize=8)
+        ax.set_ylabel("residual", fontsize=8)
+        ax.tick_params(labelsize=7)
+        if hb is not None:
+            cbar = fig.colorbar(hb, ax=ax, shrink=0.75, pad=0.02, fraction=0.05)
+            cbar.ax.tick_params(labelsize=6)
+    for i in range(n, nrow * ncol):
+        fig.add_subplot(gs_b[i // ncol, i % ncol]).axis("off")
+    fig.text(0.51, 0.66, "(b)", fontsize=14, fontweight="bold", transform=fig.transFigure)
+
+    # ---- (c) RMSE over time ----
+    ax_c = fig.add_subplot(outer[1, 0])
+    part_t = part.copy()
+    part_t["time"] = pd.to_datetime(part_t["time"])
+    for method, g in part_t.groupby("method"):
+        ser = g.groupby("time").apply(
+            lambda x: np.sqrt(np.mean((x.predicted - x.observed) ** 2)), include_groups=False
+        ).sort_index()
+        ax_c.plot(ser.index, ser.values, marker="o", ms=2.5, lw=1.1,
+                  label=method_label(method), color=_color(method))
+    style_time_axis(ax_c, part_t["time"], time_res)
+    ax_c.set_ylabel("RMSE")
+    ax_c.set_title(make_title(var, "RMSE over time", time_res=time_res), fontsize=10)
+    ax_c.legend(ncol=4, fontsize=7, frameon=False)
+    ax_c.grid(alpha=0.3)
+    ax_c.tick_params(labelsize=8)
+    fig.text(0.02, 0.38, "(c)", fontsize=14, fontweight="bold", transform=fig.transFigure)
+
+    # ---- (d) RMSE by elevation ----
+    ax_d = fig.add_subplot(outer[1, 1])
+    if "elev" in part.columns and part["elev"].notna().any():
+        pe = part.dropna(subset=["elev"]).copy()
+        pe["eband"] = pd.cut(pe["elev"], ELEV_BINS, labels=ELEV_LABELS, include_lowest=True)
+        for method, g in pe.groupby("method"):
+            rows = []
+            for band, gb in g.groupby("eband", observed=True):
+                rows.append((str(band), float(np.sqrt(np.mean((gb.predicted - gb.observed) ** 2)))))
+            if not rows:
+                continue
+            ax_d.plot(range(len(rows)), [r[1] for r in rows], marker="o", lw=1.3,
+                      label=method_label(method), color=_color(method))
+            ax_d.set_xticks(range(len(rows)))
+            ax_d.set_xticklabels([r[0] for r in rows], rotation=30, ha="right", fontsize=8)
+        ax_d.set_ylabel("RMSE")
+        ax_d.set_title(make_title(var, "RMSE by elevation", time_res=time_res), fontsize=10)
+        ax_d.legend(ncol=4, fontsize=7, frameon=False)
+        ax_d.grid(alpha=0.3)
+    else:
+        ax_d.axis("off")
+    fig.text(0.51, 0.38, "(d)", fontsize=14, fontweight="bold", transform=fig.transFigure)
+
+    # ---- (e) best stations of best method ----
+    gs_e = outer[2, :].subgridspec(1, n_best, hspace=0.3, wspace=0.25)
+    if best and best in set(part["method"]):
+        gbest = part[part["method"] == best]
+        vlow = var.lower()
+        is_snow = vlow.startswith("snow")
+        is_swe = vlow.startswith("swe")
+        scores = []
+        for sta, gs in gbest.groupby("station_name"):
+            if len(gs) < 3:
+                continue
+            if (is_snow or is_swe) and float(gs["observed"].max()) < 25.0:
+                continue
+            rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
+            scores.append((rmse, sta))
+        scores.sort()
+        best_stas = [s for _, s in scores[:n_best]]
+        step_days = {"monthly": 31, "weekly": 8, "daily": 2, "six_hourly": 0.3}.get(time_res, 31)
+        max_gap = pd.Timedelta(days=step_days * 2)
+        for i, sta in enumerate(best_stas):
+            ax = fig.add_subplot(gs_e[0, i])
+            gs = gbest[gbest["station_name"] == sta].sort_values("time")
+            # break gaps
+            t = gs["time"].to_numpy()
+            segs, start = [], 0
+            for j in range(1, len(t)):
+                if pd.Timestamp(t[j]) - pd.Timestamp(t[j - 1]) > max_gap:
+                    segs.append(gs.iloc[start:j])
+                    start = j
+            segs.append(gs.iloc[start:])
+            for seg in segs:
+                ax.plot(seg["time"], seg["observed"], color="black", lw=1.0,
+                        label="observed" if seg is segs[0] else None)
+                ax.plot(seg["time"], seg["predicted"], color=_color(best), lw=1.0,
+                        label="predicted" if seg is segs[0] else None)
+            rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
+            label = "".join(ch if ord(ch) >= 32 else " " for ch in str(sta))
+            ax.set_title(f"best {i+1}: {label}\nRMSE={rmse:.2f}", fontsize=8)
+            style_time_axis(ax, gs["time"], time_res)
+            ax.tick_params(labelsize=6)
+            if i == 0:
+                ax.legend(fontsize=6, frameon=False)
+                ax.set_ylabel("value", fontsize=8)
+        for i in range(len(best_stas), n_best):
+            fig.add_subplot(gs_e[0, i]).axis("off")
+        fig.text(0.02, 0.12, "(e)", fontsize=14, fontweight="bold", transform=fig.transFigure)
+        fig.suptitle(make_title(var, "best stations", best, time_res), fontsize=11, y=0.08)
+    else:
+        for i in range(n_best):
+            fig.add_subplot(gs_e[0, i]).axis("off")
+
+    fig.suptitle(make_title(var, "combined diagnostics", time_res=time_res), fontsize=13, y=0.98)
+    fig.savefig(out, dpi=DPI, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_station_timeseries(df, split, method, var, out_dir: Path,
                             n_best: int = 25, n_worst: int = 25, time_res: str = "monthly"):
     """Observed vs predicted time series for the n_best best and n_worst worst stations by RMSE.
 
     X-axis ticks are thinned so labels stay readable.
     Line segments longer than two timesteps are broken (missing data is not connected).
+    Snow and SWE variables: only stations with observed max >= 25 cm (snow) or >= 25 mm (SWE) are eligible.
     """
     part = _split(df, split)
     g = part[part["method"] == method]
     if g.empty:
         return
+    vlow = var.lower()
+    is_snow = vlow.startswith("snow")
+    is_swe = vlow.startswith("swe")
     scores = []
     for sta, gs in g.groupby("station_name"):
         if len(gs) < 3:
+            continue
+        if (is_snow or is_swe) and float(gs["observed"].max()) < 25.0:
             continue
         rmse = float(np.sqrt(np.mean((gs.predicted - gs.observed) ** 2)))
         scores.append((rmse, sta))
@@ -1963,7 +2210,7 @@ def main():
                           var=var, time_res=time_res)
         plot_residual_obs_grid(df, split, make_title(var, "residual vs obs", time_res=time_res),
                                out / f"{split}_residual_vs_obs.png", var=var, time_res=time_res)
-        plot_monthly_rmse(df, split, make_title(var, "monthly RMSE", time_res=time_res), out / f"{split}_monthly_rmse.png")
+        plot_rmse_over_time(df, split, time_res, make_title(var, "RMSE over time", time_res=time_res), out / f"{split}_rmse_over_time.png")
 
         # Variable-specific expansions: reference is the best method on this variable.
         best = best_method(tab, split, "rmse")
@@ -1981,16 +2228,17 @@ def main():
                             make_title(var, f"obs-pred vs best ({method_label(best)})", time_res=time_res), var=var, time_res=time_res)
             plot_residual_vs_elev(df, split, best, out / f"{split}_residual_vs_elev_best.png",
                                   make_title(var, f"residual vs elev, best {method_label(best)}", time_res=time_res), var=var, time_res=time_res)
-            plot_binned_residual(df, split, best, out / f"{split}_residual_by_region_vs_best.png",
-                                 make_title(var, f"residual by region, best {method_label(best)}", time_res=time_res))
-        plot_by_calendar_month(df, split, "rmse", make_title(var, "RMSE by month", time_res=time_res), out / f"{split}_rmse_by_month.png")
-        plot_by_calendar_month(df, split, "me", make_title(var, "ME by month", time_res=time_res), out / f"{split}_me_by_month.png")
+        plot_metric_over_time(df, split, "me", time_res, make_title(var, "ME over time", time_res=time_res), out / f"{split}_me_over_time.png")
         plot_by_year(df, split, make_title(var, "RMSE by year", time_res=time_res), out / f"{split}_rmse_by_year.png")
         plot_elev_curve(df, split, make_title(var, "RMSE by elevation", time_res=time_res), out / f"{split}_elev_rmse_curve.png")
         plot_valley_mountain(df, split, make_title(var, "valley vs mountain", time_res=time_res), out / f"{split}_valley_mountain.png")
         plot_spatial_rmse(df, split, make_title(var, "station RMSE", time_res=time_res), out / f"{split}_spatial_rmse.png")
         plot_by_obs_bin(df, split, "rmse", make_title(var, "RMSE by region", time_res=time_res), out / f"{split}_rmse_by_region.png")
         plot_by_obs_bin(df, split, "me", make_title(var, "ME by region", time_res=time_res), out / f"{split}_me_by_region.png")
+
+        # Combined multi-panel figure for the thesis.
+        plot_combined_figure(df, split, var, time_res, best,
+                             out / f"{split}_combined.png")
 
         # Model-specific diagnostics: each method against IDW, plus station performance.
         for method in methods:
@@ -1999,6 +2247,9 @@ def main():
                                     time_res=time_res)
             plot_station_performance(df, split, method, var, time_res, out / "by_method" / method)
             plot_station_seasonal(df, split, method, var, time_res, out / "by_method" / method)
+
+        # All-methods overlays for the station attribute plots.
+        plot_station_performance_all_methods(df, split, var, time_res, out)
 
         # Rankings and subset tables.
         rank_rows = []

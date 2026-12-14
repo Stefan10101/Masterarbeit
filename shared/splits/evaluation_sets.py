@@ -88,7 +88,6 @@ CODE_TO_OVERVIEW = {
     "snow_mean": "snow_height",
     "snow_max": "snow_height",
     "snow_min": "snow_height",
-    "slr": "snow_height",
     "swe": "snow_height",
     "snow_height": "snow_height",
 }
@@ -412,7 +411,6 @@ COLUMN_VARS = (
     "wind_mean", "wind_max",
     "rh_mean",
     "snow_mean", "snow_max", "snow_min",
-    "slr", "slr_min", "slr_max",
     "swe", "swe_min", "swe_max",
 )
 

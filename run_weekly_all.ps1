@@ -21,8 +21,8 @@ $env:WEEKLY_HOLDOUT_STAMP = Join-Path $PSScriptRoot "Output\_run_stamp\holdout_s
 python (Join-Path $PSScriptRoot "shared\splits\stamp_holdout.py")
 if ($LASTEXITCODE -ne 0) { throw "holdout stamp failed" }
 # Parents first, then children (so inherited hypers exist).
-$parents = @("precip_sum","rh_mean","slr","swe")
-$children = @("slr_min","slr_max","swe_min","swe_max")
+$parents = @("precip_sum","temp_mean","wind_mean","rh_mean","snow_mean","swe")
+$children = @("temp_min","temp_max","wind_max","snow_max","snow_min","swe_min","swe_max")
 $vars = ($parents + $children) -join " "
 
 function Run-Step($label, $cmd) {
