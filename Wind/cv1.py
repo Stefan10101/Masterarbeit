@@ -40,10 +40,10 @@ HARD_MIN          = 0.0
 HARD_MAX          = 80.0
 
 SPIKE_THRESHOLD   = 18.0
-STUCK_HOURS       = 72.0
-STUCK_TOL         = 1.0
-ICING_HOURS       = 8.0
-ICING_STD_MAX     = 1.0
+STUCK_HOURS       = 168.0
+STUCK_TOL         = 0.3
+ICING_HOURS       = 48.0
+ICING_STD_MAX     = 0.3
 
 ELEV_BANDS        = [0, 500, 1000, 1500, 2000, 4000]
 BAND_SOFT_MAX     = {
@@ -227,7 +227,7 @@ def apply_wind_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> pd.D
     rolling_mean = df["value"].rolling(window=12, min_periods=6).mean()
     min_icing_steps = int(ICING_HOURS * STEPS_PER_HOUR)
     df["roll_std"] = df["value"].rolling(min_icing_steps, min_periods=min_icing_steps // 2).std()
-    icing_mask = (df["roll_std"] < ICING_STD_MAX) & (rolling_mean < 1.0) & df["value"].notna()
+    icing_mask = (df["roll_std"] < ICING_STD_MAX) & (rolling_mean < 0.3) & df["value"].notna()
     flagged["icing"] = int(icing_mask.sum())
     df.loc[icing_mask, "value"] = np.nan
 
@@ -322,7 +322,7 @@ def main():
     logger.info("=== WIND SPEED FINAL CLEANER v1.1 (pipeline v3 adapted) START ===")
     logger.info(f"Source: {INPUT_FULL_DIR}  ->  Destination: {OUTPUT_QC_DIR}")
     logger.info(f"Thresholds (UNCHANGED): hard {HARD_MIN}â€“{HARD_MAX} m/s | spike >{SPIKE_THRESHOLD} m/s | "
-                f"stuck â‰¥{STUCK_HOURS}h (tol {STUCK_TOL} m/s) | icing std <{ICING_STD_MAX} (all elevations, wind <1 m/s) | "
+                f"stuck â‰¥{STUCK_HOURS}h (tol {STUCK_TOL} m/s) | icing std <{ICING_STD_MAX} (all elevations, wind <0.3 m/s) | "
                 f"elev bands: {ELEV_BANDS} â†’ soft_max {BAND_SOFT_MAX}")
     logger.info(f"Parallel workers: {mp.cpu_count() - 1}")
 

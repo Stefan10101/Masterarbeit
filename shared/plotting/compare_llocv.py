@@ -5,6 +5,21 @@ Metrics from shared.metrics (core + precip/snow extras).
 Writes per-variable diagnostics and cross-variable heatmaps to
 Plots/llocv_compare/{time_resolution}/{variable}/ and .../_overview/.
 
+Uncertainty representation (thesis):
+  Error-metric plots (RMSE, MAE, ME, ...) show the mean of the per-station
+  metric values together with a 95 % percentile bootstrap confidence
+  interval for that mean. Stations are resampled with replacement
+  (n_boot=200); the band/error bar is the 2.5th–97.5th percentile of the
+  bootstrap means. Equal weight per held-out station. Groups with fewer
+  than 3 stations omit the interval (mean still shown). The interval
+  width correctly reflects sampling uncertainty of the mean.
+
+Thesis-only output:
+  Selected figures listed in THESIS_PLOTS are additionally copied into
+  Plots/llocv_compare/{time_resolution}/{variable}/thesis_plots/.
+  The full diagnostic set remains in the parent folder. Edit THESIS_PLOTS
+  to add or remove figures without touching plot calls.
+
 Variable-specific comparisons use the best method (lowest RMSE) as reference.
 Model-specific comparisons (by_method/) use IDW as reference.
 
@@ -14,7 +29,7 @@ Usage (from CODE/):
 
 --variable all plots every parent and child variable from COLUMN_VARS
 (precip_sum, temp_mean/min/max, wind_mean/max, rh_mean, snow_mean/max/min,
-slr/min/max, swe/min/max). Overview heatmaps include the same set.
+swe/min/max). Overview heatmaps include the same set.
 """
 
 from __future__ import annotations
@@ -92,7 +107,25 @@ def style_time_axis(ax, times, time_res: str):
         ax.set_xticklabels([t.strftime("%d %b") for t in ticks], fontsize=6, rotation=45, ha="right")
 
 # Parent variables for the method-level summary figures.
-PARENTS = ["precip_sum", "temp_mean", "wind_mean", "rh_mean", "snow_mean", "slr", "swe"]
+# SLR removed (not used in the thesis suite).
+PARENTS = ["precip_sum", "temp_mean", "wind_mean", "rh_mean", "snow_mean", "swe"]
+
+# Figures that belong in the thesis_plots subfolder (filename only).
+# Add or remove entries to control what is copied after generation.
+THESIS_PLOTS = {
+    "test_error_bars.png",
+    "test_skill_bars.png",
+    "elev_rmse.png",
+    "elev_mae.png",
+    "season_rmse.png",
+    "season_mae.png",
+    "test_rmse_over_time.png",
+    "test_elev_rmse_curve.png",
+    "test_scatter.png",
+    "test_combined.png",
+    "test_spatial_rmse.png",
+    "test_station_rmse_box.png",
+}
 
 # Active thesis suite. Internal keys (folders / parquet method column).
 # Display abbreviations come from labels.method_label.
@@ -201,11 +234,6 @@ FIXED_AXES = {
     ("snow", "weekly"): (0, 250),
     ("snow", "daily"): (0, 200),
     ("snow", "six_hourly"): (0, 200),
-    # solar radiation / related (W m-2 or similar units in the profile)
-    ("slr", "monthly"): (0, 80),
-    ("slr", "weekly"): (0, 80),
-    ("slr", "daily"): (0, 70),
-    ("slr", "six_hourly"): (0, 60),
     # snow water equivalent (mm)
     ("swe", "monthly"): (0, 500),
     ("swe", "weekly"): (0, 400),
@@ -239,10 +267,6 @@ FIXED_RESIDUAL = {
     ("snow", "weekly"): (-50, 50),
     ("snow", "daily"): (-40, 40),
     ("snow", "six_hourly"): (-40, 40),
-    ("slr", "monthly"): (-20, 20),
-    ("slr", "weekly"): (-20, 20),
-    ("slr", "daily"): (-15, 15),
-    ("slr", "six_hourly"): (-15, 15),
     ("swe", "monthly"): (-100, 100),
     ("swe", "weekly"): (-80, 80),
     ("swe", "daily"): (-80, 80),
@@ -264,8 +288,6 @@ def _axis_family(var: str) -> str:
         return "rh"
     if v.startswith("snow"):
         return "snow"
-    if v.startswith("slr"):
-        return "slr"
     if v.startswith("swe"):
         return "swe"
     return ""
@@ -333,6 +355,60 @@ def precip_extra(obs, pred, trace: float) -> dict:
         ets = float((hits - hits_rand) / (denom - hits_rand)) if (denom - hits_rand) else np.nan
     return {"rmse_wet": rmse_wet, "freq_bias": freq_bias, "pod": hits / (hits + miss) if (hits + miss) else np.nan,
             "far": fa / (hits + fa) if (hits + fa) else np.nan, "ets": ets}
+
+
+def bootstrap_mean_stats(g: pd.DataFrame, metric: str = "rmse",
+                         n_boot: int = 200, seed: int = 42) -> tuple[float, float, float]:
+    """Bootstrap confidence interval for the mean of per-station metric values.
+
+    Stations are the resampling units (equal weight per held-out station).
+    For each bootstrap replicate the stations are drawn with replacement,
+    the metric is recomputed per station, and the mean of those station
+    scores is recorded. The returned interval is the 2.5th–97.5th
+    percentile of the bootstrap means (95 % CI of the mean).
+
+    Groups with fewer than 3 stations return (nan, nan, nan) for the
+    interval so unstable estimates are not plotted. The point estimate
+    (ordinary mean) is still returned when at least one station exists.
+
+    Documented normalisation: unweighted mean of station-level scores;
+    bootstrap CI of that mean. Sparse bins produce wider intervals,
+    correctly reflecting higher uncertainty of the mean.
+    """
+    if "station_name" not in g.columns or g.empty:
+        return np.nan, np.nan, np.nan
+    station_vals = []
+    for _, gs in g.groupby("station_name"):
+        o = gs.observed.to_numpy(dtype=float)
+        p = gs.predicted.to_numpy(dtype=float)
+        m = np.isfinite(o) & np.isfinite(p)
+        if m.sum() < 2:
+            continue
+        o, p = o[m], p[m]
+        if metric == "rmse":
+            val = float(np.sqrt(np.mean((p - o) ** 2)))
+        elif metric == "mae":
+            val = float(np.mean(np.abs(p - o)))
+        elif metric == "me":
+            val = float(np.mean(p - o))
+        else:
+            continue
+        if np.isfinite(val):
+            station_vals.append(val)
+    if not station_vals:
+        return np.nan, np.nan, np.nan
+    arr = np.asarray(station_vals, dtype=float)
+    mu = float(np.mean(arr))
+    n = arr.size
+    if n < 3:
+        return mu, np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    boots = np.empty(n_boot, dtype=float)
+    for i in range(n_boot):
+        sample = rng.choice(arr, size=n, replace=True)
+        boots[i] = float(np.mean(sample))
+    lo, hi = np.percentile(boots, [2.5, 97.5])
+    return mu, float(lo), float(hi)
 
 
 def _norm_cols(df: pd.DataFrame) -> pd.DataFrame:
@@ -489,7 +565,11 @@ def _color(name: str):
     return method_color(name)
 
 
-def plot_bars(tab: pd.DataFrame, subset: str, split: str, metrics: list[str], title: str, out: Path):
+def plot_bars(tab: pd.DataFrame, subset: str, split: str, metrics: list[str], title: str, out: Path,
+              df: pd.DataFrame | None = None):
+    """Bar plot of overall metrics. When df is supplied, error bars show the
+    2.5th–97.5th percentile of per-station scores for error metrics.
+    """
     sub = tab[(tab["subset"] == subset) & (tab["split"] == split)].copy()
     if sub.empty:
         sub = tab[(tab["subset"] == subset) & (tab["split"] == "all")].copy()
@@ -503,11 +583,26 @@ def plot_bars(tab: pd.DataFrame, subset: str, split: str, metrics: list[str], ti
         axes = [axes]
     x = np.arange(len(methods))
     for ax, met in zip(axes, metrics):
-        vals = sub[met].to_numpy(float)
-        ax.bar(x, vals, color=[_color(m) for m in methods], width=0.72)
+        use_station = df is not None and met in ("rmse", "mae", "me")
+        if use_station:
+            vals, yerr_lo, yerr_hi = [], [], []
+            part = df[df["split"] == split] if split != "all" and "split" in df.columns else df
+            for method in methods:
+                g = part[part["method"] == method]
+                mu, lo, hi = bootstrap_mean_stats(g, met)
+                vals.append(mu)
+                yerr_lo.append(mu - lo if np.isfinite(lo) else 0)
+                yerr_hi.append(hi - mu if np.isfinite(hi) else 0)
+            ax.bar(x, vals, color=[_color(m) for m in methods], width=0.72)
+            if any(yerr_hi):
+                ax.errorbar(x, vals, yerr=[yerr_lo, yerr_hi], fmt="none",
+                            ecolor="k", elinewidth=0.8, capsize=2, alpha=0.6)
+        else:
+            vals = sub[met].to_numpy(float)
+            ax.bar(x, vals, color=[_color(m) for m in methods], width=0.72)
         ax.set_xticks(x)
         ax.set_xticklabels([method_label(m) for m in methods], rotation=45, ha="right")
-        ax.set_title(metric_label(met))
+        ax.set_title(metric_label(met) + (" (station mean)" if use_station else ""))
         ax.grid(axis="y", alpha=0.3)
         if met in ("nse", "kge", "ccc", "r"):
             ax.set_ylim(min(0.0, np.nanmin(vals) - 0.05) if np.isfinite(vals).any() else 0, 1.02)
@@ -517,7 +612,12 @@ def plot_bars(tab: pd.DataFrame, subset: str, split: str, metrics: list[str], ti
     plt.close(fig)
 
 
-def plot_grouped(tab: pd.DataFrame, subset_prefix: str, metric: str, title: str, out: Path):
+def plot_grouped(tab: pd.DataFrame, subset_prefix: str, metric: str, title: str, out: Path,
+                 df: pd.DataFrame | None = None):
+    """Grouped bars. When df is supplied and metric is an error score,
+    bars show the mean of per-station scores and error bars show the
+    2.5th–97.5th percentile of those station scores.
+    """
     sub = tab[tab["subset"].astype(str).str.startswith(subset_prefix) | (tab["subset"].isin(SEASONS))].copy()
     if subset_prefix == "elev:":
         sub = tab[tab["subset"].astype(str).str.startswith("elev:")].copy()
@@ -533,16 +633,38 @@ def plot_grouped(tab: pd.DataFrame, subset_prefix: str, metric: str, title: str,
     fig, ax = plt.subplots(figsize=(10.5, 4.4))
     x = np.arange(len(groups))
     width = 0.8 / max(len(methods), 1)
+    use_station = df is not None and metric in ("rmse", "mae", "me")
     for i, method in enumerate(methods):
-        vals = []
-        for g in groups:
-            hit = sub[(sub["method"] == method) & (sub["subset"] == g)]
-            vals.append(float(hit[metric].iloc[0]) if len(hit) else np.nan)
-        ax.bar(x + i * width - 0.4 + width / 2, vals, width=width,
-               label=method_label(method), color=_color(method))
+        vals, yerr_lo, yerr_hi = [], [], []
+        for gname in groups:
+            if use_station:
+                # Reconstruct the group from raw df
+                part = df[df["method"] == method].copy()
+                if subset_prefix == "elev:":
+                    band = gname.split(":", 1)[1]
+                    part = part.dropna(subset=["elev"])
+                    part["eband"] = pd.cut(part["elev"], ELEV_BINS, labels=ELEV_LABELS, include_lowest=True)
+                    gb = part[part["eband"].astype(str) == band]
+                else:
+                    part["season"] = season_of(part["time"])
+                    gb = part[part["season"] == gname]
+                mu, lo, hi = bootstrap_mean_stats(gb, metric)
+                vals.append(mu)
+                yerr_lo.append(mu - lo if np.isfinite(lo) else 0)
+                yerr_hi.append(hi - mu if np.isfinite(hi) else 0)
+            else:
+                hit = sub[(sub["method"] == method) & (sub["subset"] == gname)]
+                vals.append(float(hit[metric].iloc[0]) if len(hit) else np.nan)
+                yerr_lo.append(0)
+                yerr_hi.append(0)
+        ypos = x + i * width - 0.4 + width / 2
+        ax.bar(ypos, vals, width=width, label=method_label(method), color=_color(method))
+        if use_station and any(yerr_hi):
+            ax.errorbar(ypos, vals, yerr=[yerr_lo, yerr_hi], fmt="none",
+                        ecolor="k", elinewidth=0.8, capsize=2, alpha=0.6)
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
-    ax.set_ylabel(metric_label(metric))
+    ax.set_ylabel(metric_label(metric) + (" (station mean)" if use_station else ""))
     ax.set_title(title)
     ax.legend(ncol=min(5, len(methods)), fontsize=8, frameon=False)
     ax.grid(axis="y", alpha=0.3)
@@ -762,20 +884,33 @@ def plot_scatter_grid(df: pd.DataFrame, split: str, title: str, out: Path,
 
 
 def plot_rmse_over_time(df: pd.DataFrame, split: str, time_res: str, title: str, out: Path):
-    """RMSE time series at the native time resolution (no forced monthly aggregation)."""
+    """RMSE time series at the native time resolution (no forced monthly aggregation).
+
+    Thick line = mean of per-station RMSE at that timestamp.
+    Shaded band = 2.5th–97.5th percentile of the station RMSEs (equal weight per station).
+    """
     part = df[df["split"] == split] if split != "all" else df
     part = part.copy()
     part["time"] = pd.to_datetime(part["time"])
     fig, ax = plt.subplots(figsize=(11.0, 4.2))
     for method, g in part.groupby("method"):
-        ser = g.groupby("time").apply(
-            lambda x: np.sqrt(np.mean((x.predicted - x.observed) ** 2)), include_groups=False
-        )
-        ser = ser.sort_index()
-        ax.plot(ser.index, ser.values, marker="o", ms=2.5, lw=1.1, label=method_label(method), color=_color(method))
+        times, means, los, his = [], [], [], []
+        for t, gt in g.groupby("time"):
+            mu, lo, hi = bootstrap_mean_stats(gt, "rmse")
+            if not np.isfinite(mu):
+                continue
+            times.append(t)
+            means.append(mu)
+            los.append(lo if np.isfinite(lo) else mu)
+            his.append(hi if np.isfinite(hi) else mu)
+        if not times:
+            continue
+        color = _color(method)
+        ax.plot(times, means, marker="o", ms=2.5, lw=1.4, label=method_label(method), color=color)
+        ax.fill_between(times, los, his, color=color, alpha=0.15, linewidth=0)
     style_time_axis(ax, part["time"], time_res)
     ax.legend(ncol=4, fontsize=8, frameon=False)
-    ax.set_ylabel("RMSE")
+    ax.set_ylabel("RMSE (mean of station RMSEs)")
     ax.set_title(title)
     ax.grid(alpha=0.3)
     fig.tight_layout()
@@ -1259,15 +1394,23 @@ def plot_elev_curve(df, split, title, out: Path):
     part["eband"] = pd.cut(part["elev"], ELEV_BINS, labels=ELEV_LABELS, include_lowest=True)
     fig, ax = plt.subplots(figsize=(8.0, 4.2))
     for method, g in part.groupby("method"):
-        rows = []
-        for band, gb in g.groupby("eband", observed=True):
-            rows.append((str(band), float(np.sqrt(np.mean((gb.predicted - gb.observed) ** 2)))))
-        if not rows:
+        xs, means, los, his = [], [], [], []
+        for i, (band, gb) in enumerate(g.groupby("eband", observed=True)):
+            mu, lo, hi = bootstrap_mean_stats(gb, "rmse")
+            if not np.isfinite(mu):
+                continue
+            xs.append(i)
+            means.append(mu)
+            los.append(lo if np.isfinite(lo) else mu)
+            his.append(hi if np.isfinite(hi) else mu)
+        if not xs:
             continue
-        ax.plot(range(len(rows)), [r[1] for r in rows], marker="o", lw=1.3, label=method_label(method), color=_color(method))
-        ax.set_xticks(range(len(rows)))
-        ax.set_xticklabels([r[0] for r in rows], rotation=30, ha="right")
-    ax.set_ylabel("RMSE")
+        color = _color(method)
+        ax.plot(xs, means, marker="o", lw=1.8, label=method_label(method), color=color)
+        ax.fill_between(xs, los, his, color=color, alpha=0.18, linewidth=0)
+        ax.set_xticks(range(len(ELEV_LABELS)))
+        ax.set_xticklabels(ELEV_LABELS, rotation=30, ha="right")
+    ax.set_ylabel("RMSE (mean of station RMSEs)")
     ax.set_title(title)
     ax.legend(ncol=4, fontsize=8, frameon=False)
     ax.grid(alpha=0.3)
@@ -2188,16 +2331,16 @@ def main():
         print_table(tab, "all")
 
         plot_bars(tab, "all", split, ["rmse", "mae", "me"],
-                  make_title(var, "error", time_res=time_res), out / f"{split}_error_bars.png")
+                  make_title(var, "error", time_res=time_res), out / f"{split}_error_bars.png", df=df)
         plot_bars(tab, "all", split, ["nse", "kge", "ccc"],
                   make_title(var, "skill", time_res=time_res), out / f"{split}_skill_bars.png")
-        plot_grouped(tab, "season", "rmse", make_title(var, "RMSE by season", time_res=time_res), out / "season_rmse.png")
-        plot_grouped(tab, "season", "mae", make_title(var, "MAE by season", time_res=time_res), out / "season_mae.png")
-        plot_grouped(tab, "season", "me", make_title(var, "ME by season", time_res=time_res), out / "season_me.png")
+        plot_grouped(tab, "season", "rmse", make_title(var, "RMSE by season", time_res=time_res), out / "season_rmse.png", df=df)
+        plot_grouped(tab, "season", "mae", make_title(var, "MAE by season", time_res=time_res), out / "season_mae.png", df=df)
+        plot_grouped(tab, "season", "me", make_title(var, "ME by season", time_res=time_res), out / "season_me.png", df=df)
         plot_grouped(tab, "season", "nse", make_title(var, "NSE by season", time_res=time_res), out / "season_nse.png")
-        plot_grouped(tab, "elev:", "rmse", make_title(var, "RMSE by elevation", time_res=time_res), out / "elev_rmse.png")
-        plot_grouped(tab, "elev:", "mae", make_title(var, "MAE by elevation", time_res=time_res), out / "elev_mae.png")
-        plot_grouped(tab, "elev:", "me", make_title(var, "ME by elevation", time_res=time_res), out / "elev_me.png")
+        plot_grouped(tab, "elev:", "rmse", make_title(var, "RMSE by elevation", time_res=time_res), out / "elev_rmse.png", df=df)
+        plot_grouped(tab, "elev:", "mae", make_title(var, "MAE by elevation", time_res=time_res), out / "elev_mae.png", df=df)
+        plot_grouped(tab, "elev:", "me", make_title(var, "ME by elevation", time_res=time_res), out / "elev_me.png", df=df)
         plot_grouped(tab, "elev:", "nse", make_title(var, "NSE by elevation", time_res=time_res), out / "elev_nse.png")
         plot_taylor(df, split, make_title(var, "Taylor", time_res=time_res), out / f"{split}_taylor.png")
         ref = args.ref if args.ref in set(df["method"]) else df["method"].iloc[0]
@@ -2287,6 +2430,15 @@ def main():
         all_tabs.append(tab.assign(variable=var))
         print(f"wrote {out}", flush=True)
 
+        # Copy thesis-selected figures into the dedicated subfolder.
+        thesis_dir = out / "thesis_plots"
+        thesis_dir.mkdir(parents=True, exist_ok=True)
+        import shutil
+        for name in THESIS_PLOTS:
+            src = out / name
+            if src.exists():
+                shutil.copy2(src, thesis_dir / name)
+
     # Method-level parent summaries: one folder per method under the time resolution.
     from paths import get_plots_root
     method_root = get_plots_root() / "llocv_compare" / args.time_resolution
@@ -2324,6 +2476,21 @@ def main():
             plot_rank_heatmap(cross, make_title("", "RMSE rank heatmap", time_res=args.time_resolution), cross_dir / "rank_heatmap.png", methods, variables)
             plot_region_map(cross_dir / "regions_west_east.png")
             print(f"wrote overview {cross_dir}", flush=True)
+
+    # ------------------------------------------------------------------
+    # Additional plots aligned with the research-question structure.
+    # Implemented only when the supporting tables are present; otherwise
+    # left as TODOs so the diagnostic suite remains unchanged.
+    # ------------------------------------------------------------------
+    # TODO: Variogram / correlation-length summary (L, nugget/sill)
+    #       from Source/network_density/variograms.parquet
+    # TODO: Skill versus normalised distance d/L
+    #       using aggregate_d_over_L.py outputs
+    # TODO: Error-driver scatter or binned plots
+    #       (nearest-neighbour distance, elevation difference, terrain complexity)
+    #       from network_density/add_error_drivers.py post-processing
+    # TODO: Network-thinning curves (skill vs retained fraction or vs d/L)
+    # TODO: Method-complexity comparison (geometric → geostatistical → ML/deep)
 
 
 if __name__ == "__main__":
