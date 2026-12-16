@@ -2,7 +2,7 @@
 """
 RGI production maps.
 
-Fit one model per variable on TRAIN+DEV station times (all stations).
+Load a frozen model (written by train_rgi.py). Produce only interpolates.
 Predict every timestamp on the master grid. Query cells never send values.
 Station parquet from this script is a frozen-model check, not nested LLOCV.
 """
@@ -134,15 +134,14 @@ def main():
         )
         print(f"\n>>> {var}  k={rcfg.k} L={rcfg.n_layers} "
               f"alpha={rcfg.alpha} az={rcfg.alpha_z}")
-        print(f"  fitting on {len(fit):,} train+dev rows")
-        val = fit[fit["split"] == "dev"]
-        model = RGI(rcfg)
-        info = model.fit(fit, var, val_df=val if len(val) else None)
-        print(f"  fit done  val_mse={info['best_val_mse']:.4f}  epochs={info['epochs']}")
-        if save_model:
-            path = get_rgi_model_path(var, time_res)
-            model.save(path)
-            print(f"  model → {path}")
+        path = get_rgi_model_path(var, time_res)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"{var}: no frozen RGI model at {path}. "
+                "Run RGI/train_rgi.py first; produce only interpolates."
+            )
+        model = RGI.load(path)
+        print(f"  loaded frozen model ← {path}")
 
         for res in resolutions:
             grid_path = get_master_grid_path(grid_method, res)

@@ -1,193 +1,210 @@
 tune_targets:
-- Abano Terme - Quartiere S. Lorenzo
-- Abbadia Lariana
-- Aigen im Ennstal
-- Altdorf
-- Andalo
-- Andau
-- Andermatt
-- Annone Veneto
-- Arino di Dolo
-- Arosa
-- Bad Gastein
-- Bagaglione
-- Ballino
-- Bassano del Grappa W
-- Basso Isonzo "Arakè"
-- Battaglia Terme Località Chiodare
-- Berbenno centro
-- Bernstein
-- Biadene
-- Bischofshofen
-- Bludenz
-- Bregenz
-- Breiter Grieskogel Windstation
-- Bréona
-- Buchberg
-- Buffalora
-- Bärnkopf
-- CHAMBERY-AIX
-- CHAPELLE-EN-VERCORS_SAPC
-- COL-DES-SAISIES
-- Cagnano
-- Calvenzano
-- Canonica
-- Casale di Rivalta - RE
-- Casarsa della Delizia
-- Cho d'Valetta
-- Cologne
-- Costa
-- Courtelary
-- Dannelspitz - Punta di Dan
-- Dawinkopf
-- EYRAGUES
-- Elferspitze Windstation
-- Elsighorn
-- Esine
-- Evolène / Villa
-- FREJUS
-- Flühli, LU
-- Frauentobel
-- Fraz. San Marco
-- Fribourg / Grangeneuve
-- Friedrichshafen Baden-Württemberg
-- Gaggiano (Centro)
-- Gai
-- Gornergratsee
-- Graz Universität/Heinrichstraße
-- Gsies_Regelspitze
-- Gulderstock
-- Gutenstein Mariahilfberg
-- Haiming
-- Hintermartell
-- Hochgasser Windstation
-- Hohenau
-- Italba
-- Itramen
-- Jalmicco
-- Jaufenkamm - Cresta del Giovo
-- Jumelles
-- Kandern-Gupf Baden-Württemberg
-- Katschberg
-- Kitzbühel Hornköpfl
-- Kreuth Bayern
-- Kufstein
-- LA BOISSAUDE ROCHEJEAN
-- LE CHEVRIL-NIVOSE
-- LE TOUR
-- LES ROCHILLES-NIVOSE
-- La Dôle
-- La Muota
-- Laa an der Thaya Kläranlage
-- Les Attelas
-- Les Diablerets
-- Les Fontanesses
-- Località Acquamorta
-- Löita
-- MARSEILLE
-- MONTELIMAR
-- MURS
-- Magnago - Farè Spagarino
-- Malga Campo
-- Mattighofen
-- Melk
-- Mogliano Veneto
-- Mondsee
-- Monzon
-- Morgano
-- Mosen
-- Muot
-- Mutten
-- Männlichen
-- Naluns / Schlivera
-- Nassereith Wannig
-- Nauders
-- Neuchâtel
-- Nual
-- Ostellato
-- PEGOMAS
-- PIRAN - BOJA
-- Paderno Dugnano
-- Palestro - Montecengio
-- Pecetto di Valenza
-- Planskopf
-- Podenzano
-- Poggio Renatico
-- Porcaresc
-- Poysdorf-Ost
-- Preonzo
-- Quinten
-- Radein
-- Ratitovec
-- Reichenau am Mühlkreis
-- Rientallücke
-- Ritten_Siffian
-- Romagnano sud
-- Rombone
-- Ronchi dei Leg.
-- Rondona
-- ST AUBAN
-- ST CEZAIRE SUR SIAGNE
-- ST CREPIN
-- ST-CHAMOND-P
-- ST-PIERRE-LES EGAUX
-- Salcedo
-- Salen-Reutenen
-- San Martino
-- Sarcedo - Madonnetta
-- Schöntaufspitze - Cima Beltovo
-- Scuole Medie
-- Segl-Maria
-- Signoressa
-- Sotinski breg
-- St-Prex
-- St.Veit an der Glan
-- Steckborn
-- Sulzberg
-- TRETS
-- Timmelsalm
-- Toblach
-- Tracuit
-- Treibach-Althofen
-- Treviso
-- Trieste
-- Tscheyegg
-- Ulten_Weißbrunnspitz
-- VALBONNE-SOPHIA
-- Vaduz
-- Vairana
-- Vergnasco
-- Verona centro - Piazza Brà
-- Vevey / Corseaux
-- Via Monticello
-- Viale Fusinato
-- Vigliano Biellese
-- Vrhnika
-- Waizenkirchen
-- Wiener Neustadt Flugplatz
-- Wildseehorn
-- Wädenswil
-- Zirkitzen
-- Zürich / Fluntern
-- lago di cavedine
-- via Ludovico Ariosto
-- Å martno pri Slovenj Gradcu
-donors_during_tune:
-- AIGUILLES ROUGES-NIVOSE
-- ALBON
-- ALLANT-NIVOSE
 - ALPE-D'HUEZ
 - AMBERIEU
 - ANTIBES-GAROUPE
+- Abano Terme - Quartiere S. Lorenzo
+- Adelboden
+- Alpetta
+- Arco
+- Axams Hoadlsattel
+- Azzano Mella
+- BONNEVILLE
+- BREIL SUR ROYA
+- BRINDAS
+- Bad Deutsch-Altenburg
+- Bad Radkersburg
+- Bagnoli di Sopra
+- Ballino
+- Basso Isonzo "Arakè"
+- Berbenno centro
+- Bertiolo
+- Biasca
+- Bischofszell / Sitterdorf
+- Bière
+- Bouveret
+- Bovolone
+- Brenner
+- Brugine
+- Bunköpfl
+- Burgbach Brechgrad
+- Burligo di Palazzago
+- Bärnkopf
+- CARPENTRAS
+- CARSPACH
+- COL-DES-SAISIES
+- COUBLEVIE
+- CUERS
+- Camin - Wigwam Presidio
+- Campea
+- Campill_Kreuzkofeljoch
+- Cesano Maderno
+- Chaumont
+- Chenau
+- Chiematte
+- Cima Grappa
+- Cima del Simano
+- Col du Chasseral
+- Colbertaldo
+- Contrada Mangano
+- Corte Centrale
+- Costozza
+- DIGNE LES BAINS
+- Delémont
+- Deutschnofen
+- Döllach
+- Est
+- Forchiade SR 203
+- Fraz. San Marco
+- Fürstenfeld
+- Galliate
+- Galzig
+- Gars am Kamp
+- Gaschurn
+- Ghiacciaio Belvedere
+- Grawand - Croda delle Cornacchie
+- Gross Windgällen
+- Gröbming
+- Gsies_Pfinnalm
+- ILE DU LEVANT
+- Innsbruck Flughafen
+- Interlaken
+- Kalwang
+- Katschberg
+- Kitzbühel
+- Kleinzicken
+- Kolomansberg
+- Koper
+- LA MURE-ARGENS
+- LES ECRINS-NIVOSE
+- LUS L CROIX HTE
+- La Fuorcla
+- Laa an der Thaya Kläranlage
+- Landeck
+- Langtaufers_Grub
+- Le Luisin
+- Le Portalet
+- Leffe
+- Leibnitz-Wagna
+- "Lesce letaliÅ¡Ä\x8De"
+- "LetaliÅ¡Ä\x8De JoÅ¾eta PuÄ\x8Dnika Ljubljana"
+- Linz Hörsching Flughafen
+- Lissone
+- Lutzmannsburg
+- Luzern
+- Lägern
+- MARSEILLE
+- MONT CENIS
+- MONTMELIAN
+- MURS
+- Matro
+- Mestre Palazzo Nettuno (Piazza Barche)
+- Monte Cesen
+- Möhlin
+- Mönichkirchen
+- München-Stadt Bayern
+- Münsingen-Apfelstetten Baden-Württemberg
+- Neumarkt
+- Oberer Stelligletscher
+- Osservatorio Cavanis Venezia
+- Ostellato
+- Ottere
+- PEIRA CAVA
+- Palestro - Montecengio
+- Payerne
+- Pfäffikon, ZH
+- Pilatus
+- Piz Bardella
+- Piz Dora
+- Piz San Jon Dadaint
+- Plang Bi
+- Pocenia
+- Poggio Renatico
+- Pointe de Boveire
+- Ponte San Pellegrino
+- Pottschach
+- Pozzolo Formigaro
+- Prettau
+- Proveis_Samerberg
+- Pully
+- Pülschezza
+- REVIANO
+- ROVELETO LANDI
+- Ranshofen Braunau
+- Rechnitz
+- Reckmoos
+- Revello
+- Rifugio Longoni - CAI Seregno
+- Rombone
+- ST MAXIMIN LA STE BAUME
+- ST-AUBAN-SUR-OUVEZE
+- Sacile Campagnola
+- Salzboden
+- San Bartolomeo in Bosco
+- San Vito
+- Schaftäli
+- Schiers
+- Schmirn
+- Schöntaufspitze - Cima Beltovo
+- Seetal
+- Seiser_Alm_Zallinger
+- Settepolesini
+- Spinea
+- St. Gallen
+- St.Veit an der Glan
+- Sulzberg
+- TALLARD
+- Teststation Albula
+- Titlis
+- Titlisboden
+- "Tolmin - VolÄ\x8De"
+- Trafoi_Zaufenkofel
+- Türliboden
+- VALENCE-CHABEUI
+- VIA GARIBALDI 40/A
+- VILLAGGIO ERIDANIA
+- VINON SUR VERDON
+- Val Miez
+- Vanil des Artses
+- "Velike LaÅ¡Ä\x8De"
+- Via Como
+- Via Della Robbia
+- Via San Martino
+- Viale Fusinato
+- Vigliano Biellese
+- Villamiroglio
+- Vogel
+- Vorderer Maldonkopf
+- Waging am See-Schnöbling Bayern
+- Wanne
+- Weitra
+- Wielenbach (Demollstr.) Bayern
+- Wien Mariabrunn
+- Wildseehorn
+- Zoppola
+- centro
+- fraz. Urbiano
+- via piave
+- Å martno pri Slovenj Gradcu
+donors_during_tune:
+- AIGLETON-NIVOSE
+- AIGUILLES ROUGES-NIVOSE
+- AIX EN PROVENCE
+- ALBON
+- ALLANT-NIVOSE
 - APT
+- ARBENT
 - ARLES
+- ARVIEUX
 - ASCROS
 - AUBAGNE
 - AVIGNON
 - Aadorf / Tänikon
+- Abbadia Lariana
+- Abtei_Piz_Pisciadù
 - Acquarossa / Comprovasco
-- Adelboden
 - Agetwoad
+- Aigen im Ennstal
+- Aigle
 - Ala
 - Albinea
 - Albosaggia, via moia
@@ -196,81 +213,96 @@ donors_during_tune:
 - Almenno San Salvatore
 - Alpbach
 - Alpbach Wiedersberger Horn
-- Alpetta
 - Alpler Tor
+- Altdorf
 - Altenrhein
 - Altmünster
 - Amstetten
+- Andalo
+- Andau
+- Andeer
+- Andermatt
+- Annone Veneto
+- Arapè (Le Valli)
 - Arcella - Curiel
-- Arco
 - Arcore
+- Arino
+- Arino di Dolo
+- Arosa
 - Arriach
 - Arzignano
 - Aspach
 - Assling Compedal Windstation
 - Augsburg Bayern
-- Axams Hoadlsattel
-- Azzano Mella
+- Avio
 - BALE-MULHOUSE
 - BARNAS RAD
 - BEC DE L AIGLE
 - BELLECOTE-NIVOSE
 - BELLEY
 - BERZEME RAD
+- BESANCON
 - BONNEVAL-NIVOSE
-- BONNEVILLE
+- BORMES LES MIMOSAS
+- BOURG ST MAURICE
 - BOURGOIN
-- BRINDAS
-- Bad Deutsch-Altenburg
-- Bad Radkersburg
+- Bad Bleiberg
+- Bad Gastein
+- Bad Goisern
 - Bad Ragaz
 - Bad Tatzmannsdorf
 - Bad Zell
-- Bagnoli di Sopra
+- Bagaglione
 - Balingen-Bronnhaupten Baden-Württemberg
 - Barbian_Kollmann
-- Barzio
 - Basaldella
 - Basel / Binningen
 - Bassa di Nara
+- Bassano del Grappa
+- Battaglia Terme Località Chiodare
 - Bavaroi
 - Belalp
 - Belvedere
 - Bern / Zollikofen
-- Bertiolo
 - Besenello
-- Biasca
+- Biadene
 - Bilje
-- Bischofszell / Sitterdorf
+- Binn
+- Birgitzköpfl
+- Bischofshofen
 - Bivio
-- Bière
 - Blatten, Lötschental
-- Bolognano
+- Bludenz
+- Bodmerchumma
 - Boltigen
+- Bombögn Wind
 - Borgata Casavecchia
 - Borgo San Giovanni
 - Borgo San Sergio
 - Borgo Valsugana
-- Bortelsee
 - Bosco
-- Bouveret
+- "Bovec - letaliÅ¡Ä\x8De"
 - Bovisio Masciago
-- Bovolone
 - Bozen
 - Branzoll
+- Breganze
+- Bregenz
 - Brienz
 - Brienzer Rothorn
 - Brignano Gera d'Adda
+- Brixen_-_Vahrn
 - Broni - zona collinare
 - Bruckneudorf
-- Brugine
 - Brunn am Gebirge
 - Brunnenkogel
+- Bréona
 - Buccinasco
+- Buchberg
+- Buchs / Aarau
+- Buffalora
 - Bullet / La Frétaz
-- Bunköpfl
 - Burana
-- Burgbach Brechgrad
+- Bänzlauistock
 - Bärentälli
 - Bärgtälli
 - CABRIERES D'AVIGNON
@@ -278,34 +310,39 @@ donors_during_tune:
 - CAP CAMARAT
 - CAP CEPET
 - CAP COURONNE
-- CARPENTRAS
-- CARSPACH
 - CASSIS
-- CAUSSOLS
 - CESSY
+- CHAMBERY-AIX
+- CHAMPAGNOLE
 - CHAMROUSSE
+- CHAPELLE SAINT-MAURICE_SAPC
+- CHAPELLE-EN-VERCORS_SAPC
 - CHATEAUNEUF GRASSE
 - COL AGNEL-NIVOSE
 - COLOMBIER JEUNE RAD
 - COMPS-SUR-ARTUBY
 - CONTARINA
-- COUBLEVIE
 - COULANS
 - CROIX MILLET
-- CUERS
+- Cagnano
 - Calliano
-- Camin - Wigwam Presidio
-- Campea
-- Campo Carlo Magno
+- Calvenzano
+- Campedello
 - Camporosso in Valcanale
 - Camporovere
+- Canale d'Agordo
+- Canale d'agordo -  Sofraide
 - Candelo
+- Canonica
 - Cartigliano
+- Casale di Rivalta - RE
 - Casalpusterlengo
+- Casarsa della Delizia
 - Casletto di Rogeno
 - Castagneto Po
 - Castelferro
 - Castelgomberto
+- Castellanza Centro
 - Castelli Calepio
 - Castellina
 - Castronno
@@ -313,47 +350,41 @@ donors_during_tune:
 - Cencenighe via Roma
 - Ceneselli
 - Centro
-- Ceola
 - "Cerklje - letaliÅ¡Ä\x8De"
 - Cerlongo
 - Cesano Boscone
-- Cesano Maderno
-- Cevio
 - Cham
 - Chasseral
-- Chaumont
-- Chenau
 - Chesselhorn
 - Chiarano
-- Chiematte
+- Chieming Bayern
 - Chilchalphorn
+- Cho d'Valetta
 - Chrachenhorn
 - Chummehorn
 - Chur
+- Château-d'Oex
 - Chörblispitz
 - Chüebodensee
 - Cima Costalta
-- Cima Grappa
 - Cimetta
 - Codogno
-- Col des Mosses
-- Col du Chasseral
+- Col Visentin
 - Col du Grand St-Bernard
-- Colbertaldo
 - Collina - Runch
+- Cologne
 - Combai
 - Combatzeline
 - Concenedo
-- Connyalm Windstation
 - Contane
 - Contrada Coltrini - Stazione di Fabio
-- Contrada Mangano
 - Copparo
 - Corio Canavese
+- Cornalita
+- Corne de Sorebois
 - Cornuda
-- Corte Centrale
-- Costalunga
-- Costozza
+- Correzzana
+- Courtelary
 - Crap Masegn
 - Creppon Blanc
 - Cressier
@@ -362,122 +393,135 @@ donors_during_tune:
 - Culmatsch
 - Culogne
 - DAUPHIN
-- DIGNE LES BAINS
 - DORANS
-- Dalfazkamm
+- DOUVAINE SA
+- Dachstein-Hunerkogel
 - Dardago
 - Davos
 - Davos Stilli (SLF)
-- Deutschnofen
 - Diamantina
+- Disentis
 - Dogern Baden-Württemberg
 - Donaueschingen (Landeplatz) Baden-Württemberg
+- Donin du Jour
 - Dormelletto
 - Dorno Via Canevari
 - Dosso
 - Dosso Bianco (Mezzogoro)
 - Dosson
 - Due Carrare
-- EMBRUN
 - ENTRECASTEAUX
 - EPENOY
 - ETOILE
-- EVIAN SA
+- EYRAGUES
 - Efra
 - Eggishorn
+- Egolzwil
+- Ehrwald
+- Einsiedeln
 - Eisenstadt Nordost
 - Eissee
-- Elferspitze - Cima Undici
+- Elferspitze Windstation
 - Elm
+- Elsighorn
 - Engelberg
 - Engstligenalp
 - Enns
-- Erba
 - Erbezzo
-- Est
-- Etang de Trente Pas
+- Esine
 - Evionnaz
-- F.ne al Piano
+- FREJUS
 - FREJUS MONT VINAIGRE
 - Fadner Alm - Malga Fadner
 - Fahy
 - Favaro Veneto
-- Feistritz ob Bleiburg
+- Feldbach
 - Feldberg/Schwarzwald Baden-Württemberg
-- Feldkirch
 - Feletto Umberto
 - Ferrara Est (C. di Focomorto)
 - Ferrara Est Cocomaro di Cona
-- Festisei
 - Festkogel
 - Feuerkogel
 - Final di Rero
 - Finestron
 - Fischbach
+- Fisi
 - Fiss Windstation
+- Fitteren
 - Flattnitz
-- Flesch
 - Flüelapass
+- Flühli, LU
 - Fontane
 - Fonte
 - Fonzaso
-- Forchiade SR 203
+- Franz-Senn-Hütte Horntaler Spitzl
 - Franzensfeste_Grasstein
+- Frazione Celarda
+- Frazione Costa
 - Frazione Oriano
+- Frazione Pezzè
+- Fresach
+- Fribourg / Grangeneuve
+- Friedrichshafen Baden-Württemberg
+- Frohnleiten
 - Frutigen
 - Funivia Seceda
 - Färmel
-- Fürstenfeld
 - Fürstenzell Bayern
+- GALIBIER-NIVOSE
 - GAP
 - GIEZ
 - GLUIRAS RAD
-- GRANDE PAREI-NIVOSE
+- GRENOBLE-CEA-RADOME
 - GRENOBLE-ST GEOIRS
+- Gaggiano (Centro)
+- Gai
 - Gaibanella
 - Gailingen Baden-Württemberg
-- Galliate
 - Gallio
 - Gallspach
 - Galtür
-- Galzig
 - Gambolò
 - Gambulaga
+- Gampberg Windstation
 - Gandegg
 - Ganotzkogel
 - Gardolo via Sant'Anna
 - Gardolo via dei Carpenedi
 - Gargazon
 - Garmisch-Partenkirchen Bayern
-- Gars am Kamp
-- Gaschurn
 - Gazzaniga
+- Gehrenspitze
 - Genève / Cointrin
-- Ghiacciaio Belvedere
+- Gersau
 - Giltnasen
 - Gisbenti
-- Glarus
 - Godnje
+- Golling
+- Gonda Cotschna
 - Gornergrat
+- Gornergratsee
 - Gottfrieding Bayern
 - Grand Chavalard
 - Grand Cor
-- Grawand - Croda delle Cornacchie
 - Graz Lendplatz Feuerwehrturm
+- Graz Straßgang
 - Graz Thalerhof Flughafen
 - Graz Universität
+- Graz Universität/Heinrichstraße
 - Grenchen
 - Grieskopf
 - Grimsel Hospiz
 - Grono
 - Gross Schijen
-- Gross Windgällen
 - Groß-Enzersdorf
-- Grubigstein Windstation
-- Gsies_Pfinnalm
+- Gsies_Regelspitze
 - Gualdo
+- Gulderstock
 - Gumpoldskirchen
+- Gutenstein Mariahilfberg
 - Gänserndorf Stadt
+- Gärsthorn
 - Göschenen
 - Gösgen
 - Günzburg Bayern
@@ -492,76 +536,85 @@ donors_during_tune:
 - Halblech-Bayerniederhofen Bayern
 - Hallau
 - Hameau Voix, 1
-- Hanengretji
+- Hartberg
 - Hendar Furggu
+- Hintermartell
 - Hinterrugg
 - Hirschenkogel
+- Hochebenkofel - Cima Piatta Alta
 - Hochfilzen
+- Hochgasser Windstation
 - Hochkar
 - Hohe Munde Gipfel
 - Hohe Munde Windstation
 - Hohe Wand/Hochkogelhaus
+- Hohenau
 - Hohenpeißenberg Bayern
-- Homad
+- Holzgau
 - Horn Wasserwerk
 - Hornstein
 - Hörnli
-- ILE DU LEVANT
 - ISTRES
 - IU4APB (Forese Nord)
 - Ilirska Bistrica - Koseze
 - Ils Plauns
-- Innsbruck Universität
-- Interlaken
 - Irdning-Gumpenstein
 - Ischgl-Idalpe
+- Italba
+- Itramen
+- Jalmicco
 - Jauerling
 - Jaufenkamm
+- Jaufenkamm - Cresta del Giovo
 - Jenbach
 - Jerago
 - Jesolo
 - Jolanda di Savoia
 - Jostsee
 - Jovencan
+- Jumelles
 - Jungfraujoch
 - Jöchelspitze Windstation
 - Kalkwand
 - Kals
 - Kals Adlersruhe (Erzherzog-Johann-Hütte)
 - Kaltern_Oberplanitzing
+- Kandern-Gupf Baden-Württemberg
 - Kanzelhöhe
-- Kappl Großgfallkopf
+- Kapfenberg Flugfeld
 - Kappl Kapplerkopf
 - Karerpass
 - Kaufbeuren-Oberbeuren Bayern
 - Kempten Bayern
 - Kernhof-St. Aegyd am Neuwalde
-- Kirchdorf in Tirol
-- Kitzbühel
+- Kitzbühel Hornköpfl
+- Klagenfurt Flughafen
 - Klagenfurt/HTL1-Lastenstraße
 - Klausen-Leopoldsdorf
-- Kleinzicken
 - Klippeneck Baden-Württemberg
+- Kloangruebes
 - Kollerschlag
-- Kolomansberg
+- Kolm-Saigurn
 - Konstanz Baden-Württemberg
-- Koper
 - Koper Kapitanija
 - Koper Luka
 - Koppigen
+- Kornat
 - Kredarica
 - Krems
 - Kremsmünster
+- Kreuth Bayern
 - Kreuzspitze
 - Kroisegg
-- Krvavec
+- Krumbach
+- Kufstein
 - Kum
 - Kölnbreinsperre
-- Kühtai Hochalter
 - L'Ecreuleuse
-- LA MASSE
+- LA BOISSAUDE ROCHEJEAN
+- LA FAURIE
 - LA MEIJE-NIVOSE
-- LA MURE- RADOME
+- LA MOTTE DU CAIRE
 - LA PESSE
 - LANAS SYN
 - LE CASTELLET-AERO
@@ -569,36 +622,35 @@ donors_during_tune:
 - LE GRAND-BORNAND
 - LE LUC
 - LE MAS
-- LES ECRINS-NIVOSE
+- LE PLENEY
+- LE TOUR
+- LES ROCHILLES-NIVOSE
 - LES SAUVAGES
 - LEVENS
 - LONS LE SAUNIER
 - LOREO
-- LUS L CROIX HTE
 - LYON-BRON
 - LYON-ST EXUPERY
 - La Brévine
 - La Cassorte
 - La Chaux-de-Fonds
-- La Cà
-- La Fuorcla
+- La Dôle
 - La Para
+- Laas_Eyrs
 - Lagalb
-- Lago Di Santa Croce
 - Lagrev
 - Lai Verd
 - Lampsenspitze Windstation
+- Langen am Arlberg
 - Langenlebarn
 - Langenlois
 - Langquaid-Oberschneidhart Bayern
-- Langtaufers_Grub
 - Laterns-Gapfohl
 - Lattejoch
+- Lauenehore
 - Lavey-Sattligrat
 - Laßnitzhöhe
-- Le Luisin
 - Le Moléson
-- Le Portalet
 - Le Prade
 - Legnago
 - Leibstadt
@@ -606,58 +658,56 @@ donors_during_tune:
 - Lendava - Terme
 - Lengspitze - Picco Lungo
 - Leoben
+- Les Attelas
 - Les Charbonnières
 - Les Collines
+- Les Diablerets
+- Les Fontanesses
 - Les Marécottes
-- "Lesce letaliÅ¡Ä\x8De"
-- "LetaliÅ¡Ä\x8De JoÅ¾eta PuÄ\x8Dnika Ljubljana"
 - Leutkirch-Herlazhofen Baden-Württemberg
 - Levico Terme
+- Liebenau-Gugu
+- Lienz
 - Lilienfeld-Tarschberg
 - Lindau (SWN) Bayern
-- Linz Hörsching Flughafen
 - Lisca
-- Lissone
 - Ljubljana BeÅ¾igrad
+- Località Acquamorta
 - Località San Pietro
 - Località San Rocco
+- Locarno / Monti
+- Loferer Alm
 - Loibl Tunnel
 - Lomazzo
 - Loz
 - Lucendro
-- Lucinico
 - Lugano
 - Luksch Alp
 - Lumpegna Nord
-- Lutzmannsburg
-- Luzern
-- Lägern
+- Löita
 - MACON
 - MAICHE
 - MANDELIEU LA NAPOULE_SAPC
 - MARIGNANE
 - MAZAN ABBAYE RAD
 - MENTON
-- MEYTHET
 - MIMET
 - MONT ARBOIS
-- MONT CENIS
 - MONT DU CHAT
-- MONTMELIAN
+- MONTELIMAR
 - MULHOUSE
 - Madleinkopf
-- Madrisa
 - Madritsch - Madriccio
 - Magadino / Cadenazzo
+- Magnago - Farè Spagarino
+- Malga Campo
 - Malga Nardis
-- Malga Picotera
 - Malkovec
 - Mallnitz
+- Maragnole
 - Maranutto
 - Marchkofel
 - Marghera centro
-- Margone
-- Mariapfarr
 - Mariazell/St.Sebastian Flugfeld
 - "Maribor - letaliÅ¡Ä\x8De"
 - Maribor Vrbanski plato
@@ -666,15 +716,19 @@ donors_during_tune:
 - Martignacco
 - Martschenspitz
 - Massa Fiscaglia
+- Materdell
 - Mathod
-- Matro
+- Mattersburg
+- Mattighofen
 - Mattsee
 - Mattstock
+- Medelana
 - Medrigkopf
+- Meiringen
 - Melag_Pratznerberg
+- Melk
 - Memmingen Bayern
 - Mestre
-- Mestre Palazzo Nettuno (Piazza Barche)
 - Mestrino
 - Mezzomonte
 - Meßstetten-Appental Baden-Württemberg
@@ -682,49 +736,57 @@ donors_during_tune:
 - Migliarino
 - Milano - Maxwell
 - Milano-Lorenteggio/Primaticcio
-- Millstatt
 - Minerbio
 - Miola
 - Mistelbach
 - Mittenwald/Obb. Bayern
 - Mittersill
 - Mittler Blistock
+- Mogliano Veneto
 - Monasterolo T.se
+- Mondsee
 - Montagnier, Bagnes
+- Montana
 - Monte Altissimo, Rifugio "D. Chiesa"
-- Monte Cesen
 - Monte Marenzo
 - Monte Verlaldo
 - Montecchio Maggiore
 - Montirone
 - Monza
+- Monzon
+- Mooslandl
 - Moracchino
 - Morbegno
+- Morgano
 - Moruzzo
+- Mosen
 - Mosesgipfel Windstation
-- Motta Bianca
 - Motta di Sotto
 - Mottec
+- Motto Crostel
+- Muot
+- Murau
 - Murska Sobota
 - Murtaröl
 - Mussolente centro
 - Mälliga
 - Mällige
-- Möhlin
-- Mönichkirchen
+- Männlichen
 - Mühldorf Bayern
+- Mühleberg
 - München-Flughafen Bayern
-- München-Stadt Bayern
-- Münsingen-Apfelstetten Baden-Württemberg
 - NICE
 - NICE-RIMIEZ
+- Naluns / Schlivera
+- Nanos
 - Napf
 - Naresso
+- Nassereith Wannig
 - Naturns
 - Nave
 - Netro
+- Neuchâtel
 - Neudorf bei Landsee
-- Neumarkt
 - Neusiedl am See
 - Neustift/Milders
 - Niardo - Via 1° Maggio
@@ -735,80 +797,80 @@ donors_during_tune:
 - Noventa Vicentina
 - Novi di Modena
 - Novo mesto
+- Nual
 - Nyon / Changins
 - OPPEDE CRETE DU PETIT  LUBERON
 - ORANGE
 - ORCIERES-NIVOSE
 - OTLICA - EKOLOSKA
 - Obere Meiel
-- Oberer Stelligletscher
 - Obergurgl
 - Oberndorf an der Melk
 - Oberriet / Kriessern
-- Obertauern
 - Obervellach
+- Obervintl
 - Oberägeri
 - Oron
 - Orzival
+- Oseacco di Resia
 - Ospitalmonacale
 - Osservatorio Astronomico G.Toaldo
-- Osservatorio Cavanis Venezia
 - Ostermiething
 - Osthangbahn Young
-- Ottere
 - PARPAILLON-NIVOSE
 - PEAUGRES RAD
-- PEIRA CAVA
+- PEGOMAS
+- PEILLE
 - PEONE
 - PEYROLLES EN PROVENCE
 - PILAT GRAIX
+- PIRAN - BOJA
 - PONTARLIER
 - PORQUEROLLES
 - PUYMERAS
+- Pabneukirchen
 - Padergnone
+- Paderno Dugnano
 - Padova - Montà
 - Paladina
 - Palinkopf
-- Pasja ravan
 - Passo del Bernina
-- Patscherkofel
 - Paveto
 - Pavia Centro
-- Payerne
 - Pecetto Torinese
+- Pecetto di Valenza
+- Pens_Tramintal
 - Perilla
 - Peschiera del Garda
 - Pfelders_Rauhjoch
-- Pfäffikon, ZH
+- Pfunders
 - Pian Grand
 - Pian dei Pradi
 - Piano d'Arta
-- Piano del Simano
 - Pierres Fendues
 - Pietra200
 - Pila
-- Pilatus
+- Pitztaler Gletscher
 - Piz Alpetta
 - Piz Aul
-- Piz Bardella
-- Piz Dora
+- Piz Corvatsch
+- Piz Gannaretsch
+- Piz Martegnas
 - Piz Salteras
-- Piz San Jon Dadaint
 - Piz Tumpiv
 - Plaffeien
-- Plang Bi
+- Planskopf
 - Platt_in_Passeier
 - Platthorn
-- Pocenia
+- Podenzano
 - Podersdorf Strandbad
 - Podnanos
-- Pointe de Boveire
+- "PodÄ\x8Detrtek"
 - Pointe de Toules
 - Pointe des Mossettes
 - Ponte Alto
 - Ponte Maodino
 - Ponte San Nicolò
-- Ponte San Pellegrino
 - Ponte dell'Olio
 - Porcellengo
 - Pordenone, quartiere S. Gregorio
@@ -817,66 +879,72 @@ donors_during_tune:
 - "PortoroÅ¾ - letaliÅ¡Ä\x8De"
 - Poschiavo / Robbia
 - Postojna
-- Pottschach
+- Poysdorf-Ost
 - Pozzo Strada
-- Pozzolo Formigaro
 - Prabernasca
+- Prada
 - Prags_Rossalm
 - Prati
+- Preda
 - Predigberg Windstation
 - Preitenegg
+- Preonzo
 - Primelod
-- Präbichl
+- Prutz
 - Ptuj
 - Puchberg am Schneeberg
-- Pully
 - Puoz Bass
-- Pülschezza
+- Pörtschach
 - Quartiere S. Bertilla
+- Quinten
 - RESTEFOND-NIVOSE
 - REVENTIN
 - RISTOLAS
-- ROVELETO LANDI
+- ROSANS
 - Raabs an der Thaya
-- Ramsau am Dachstein
-- Ranshofen Braunau
+- Ramon
 - Rastkogel Windstation
+- Ratitovec
+- Ratschings_Wasserfaller_Alm
 - Ravaischer Salaas
 - Ravne na KoroÅ¡kem
 - Rax Seilbahnbergstation
-- Rechnitz
-- Reckmoos
+- Reichenau am Mühlkreis
 - Reichenau an der Rax
 - Reichersberg
 - Retz
-- Revello
+- Reutte
+- Rientallücke
 - Rifflsee Muttenkopf
 - Rifugio Bec De Roces
 - Rifugio Campogrosso
-- Rifugio Longoni - CAI Seregno
 - Rifugio Nasego
 - Rifugio Vodala
-- Rinn
+- Ritten_Siffian
 - Rittnerhorn - Corno del Renon
 - Rivalta di Torino
 - Rivoltella
 - Robbio
-- Robièi
 - Rogla
 - Rohrbach
 - Rohrbach an der Lafnitz/Eichberg
+- Rohrspitz
 - Roiano-Scorcola
+- Romagnano sud
+- Ronchi dei Leg.
+- Rondona
 - Rosolina
 - Rossbänke - Pian dei Cavalli
 - Rosshütte Windstation
 - Rotadl
 - Roter Schrofen
+- Rotschalp
 - Rottenmann
 - Rotthalmünster Bayern
 - Roveredo in Piano
+- Rovereto
 - Rubizzano
 - Ruchi
-- Rudolfshütte
 - Rupperslaui
 - Russisprung
 - Rustega
@@ -885,42 +953,47 @@ donors_during_tune:
 - S. Bernardino
 - S.Pietro di Barbozza
 - S.Vito
+- SABLIERES OARA
 - SAINT-ETIENNE
 - SALON DE PROVENCE
 - SANCEY-LE-GRAND
 - SEILLANS
 - SISTERON
 - SOSPEL
+- ST AUBAN
 - ST CANNAT
+- ST CEZAIRE SUR SIAGNE
+- ST CREPIN
 - ST ETIENNE-BOUTHEON
 - ST JEAN-ST-NICOLAS
-- ST MAXIMIN LA STE BAUME
-- ST ROMAN-DIOIS
+- ST JULIEN - SA
 - ST-AGREVE RAD
 - ST-ANTHEME
-- ST-AUBAN-SUR-OUVEZE
+- ST-CHAMOND-P
+- ST-GEORGES-REN
+- ST-PIERRE-LES EGAUX
 - SUTRIEU
 - Sacca di Esine
 - Sacile
-- Sacile Campagnola
 - Sackhorn
 - Sacro Monte Calvario, Torre Mattarella.
 - Saint-Pierre
+- Salcedo
+- Salen-Reutenen
 - Salurn
-- Salzboden
 - Salzburg Flughafen
+- Salzburg Freisaal
 - Samedan
 - Samerberg - Alpe di Brez
-- San Bartolomeo in Bosco
 - San Bernardo
+- San Canzian d'Isonzo
 - San Daniele
 - San Daniele del Friuli Via Sopracastello
 - San Francesco al Campo
 - San Giacomo Vercellese
-- San Michele
+- San Martino
 - San Possidonio
 - San Rocco di Villabalzana
-- San Vito
 - Sand_i.T._Mühlen
 - Sandolo
 - Sangiano
@@ -932,17 +1005,15 @@ donors_during_tune:
 - Santa Maria di Negrar
 - Santa Maria di Sala
 - Santa Trinità
+- Sarcedo - Madonnetta
 - Sarmazza
 - Sarsura Pitschen
 - Sattel, SZ
-- Saupanzen
 - Savatronda
+- Saviner di Calloneghe
 - Schaffhausen
-- Schaftäli
 - Schapleralpa
 - Schartlkopf
-- Schaufeljoch
-- Schibe
 - Schilthorn
 - Schio  VI  - Quartiere Santa Croce -  JN55QR
 - Schlanders
@@ -950,13 +1021,14 @@ donors_during_tune:
 - Schmerikon
 - Schmidigen-Bidmeren
 - Schmittenhöhe
-- Schneefernerhaus Bayern
 - Schwarzau im Freiwald
+- Schwarze Schneid
 - Schwarzhorn
 - Schwarzmönch
 - Schwechat Flughafen
 - Schärding
 - Schöckl
+- Schönau am Königssee Bayern
 - Schönbüel
 - Schöngrabern
 - Schüpfheim
@@ -964,33 +1036,35 @@ donors_during_tune:
 - Scuol
 - Seckau
 - Seefeld
-- Seetal
 - Seewli
+- Segl-Maria
 - Seibersdorf
 - Seirlöcher Kogel
-- Seiser_Alm_Zallinger
-- Semonte
+- Semmering
 - Semonzo
-- Sennjoch
 - Seregno Centro
 - Serfaus Masnerkopf
 - Seriate
-- Settepolesini
 - Sidelhorn
 - Signalgipfel_Wilder_Freiger
+- Signoressa
+- Silberspitze Windstation
 - Simplon-Dorf
 - Sion
 - Sipplingen (SWN) Baden-Württemberg
 - Slavnik
 - Solbiate
+- Solco
 - Sondrio
 - Sonnblick
+- Sonntagsköpfl Windstation
 - Soriso
+- Sotinski breg
+- Soverzene - Parco comunale
 - Speicherteich Axamer Lizum
-- Spinea
 - Spitz
-- St Veit Speikboden
-- St. Gallen
+- St-Prex
+- St. Veit im Pongau
 - St.Anton am Arlberg
 - St.Michael im Lungau
 - St.Pölten Landhaus
@@ -1000,11 +1074,12 @@ donors_during_tune:
 - St._Valentin_a.d._Haide
 - St._Walburg
 - Sta. Maria, Val Müstair
+- Stafelalp
 - Staranzano
+- Steckborn
 - Steinach am Brenner
 - Sterzing
 - Stockerau
-- Stolzalpe
 - Stra
 - Straubing Bayern
 - Stretti
@@ -1012,25 +1087,30 @@ donors_during_tune:
 - "SviÅ¡Ä\x8Daki"
 - Säntis
 - Sölden Kreuzspitze
-- TALLARD
 - TOULON
+- TRETS
 - Taglio di Donada
+- Tannheim
 - Tarmassia
 - Taufers_i.M.
 - Terenten
-- Teststation Albula
-- Thun
-- Titlis
-- Titlisboden
+- Thurntaler Windstation
+- Timmelsalm
+- Toblach
 - Tombolo
-- Trafoi_Zaufenkofel
+- Tonezza del Cimone
+- Torino - Madonna di Campagna (ITTS Carlo Grassi)
+- Tracuit
 - Trecate
 - Trecate S. Maria
+- Treibach-Althofen
 - Treichbode
 - Tremorgio
 - Trento Centro
 - Treporti
 - Treviglio
+- Treviso
+- Trieste
 - Trieste - Zona Industriale Est
 - Triftchumme
 - Trigl
@@ -1038,41 +1118,43 @@ donors_during_tune:
 - Tsanfleuron
 - Tschitta
 - Tuxerjoch Windstation
-- Türliboden
 - USINENS SA
 - Ulm-Mähringen Baden-Württemberg
+- Ulrichen
+- Ulten_Weißbrunnspitz
 - Unter Surettasee
-- Unterach am Attersee
 - UrÅ¡lja gora
-- VALENCE-CHABEUI
+- VAL D'ISERE JOS
+- VALBONNE-SOPHIA
 - VALENSOLE
 - VARENNES-ST-SA
 - VAUVENARGUES
-- VIA GARIBALDI 40/A
+- VAUXRENARD
 - VIDAUBAN
-- VILLAGGIO ERIDANIA
 - VILLAR D'ARENE
+- VILLAR ST PANCRACE
 - VILLARD-DE-LANS
-- VINON SUR VERDON
 - VISAN
-- Val Miez
+- Vaduz
+- Vairana
 - Val d’Algone - Vallon
 - Valbella
+- Valetta
 - Vallenoncello
 - Vallo Torinese
 - Valluga
-- Vanil des Artses
 - Vaud
 - Vedano al Lambro
-- "Velike LaÅ¡Ä\x8De"
 - Verano
+- Vergnasco
 - Verona Golosine
+- Verona centro - Piazza Brà
+- Vevey / Corseaux
 - Via Capitello
 - Via Cavour 10
-- Via Como
-- Via Della Robbia
+- Via Del Fort
 - Via Fanzaghe
-- Via San Martino
+- Via Monticello
 - Via Staffora
 - Via Vitali
 - Via al Forte
@@ -1081,79 +1163,88 @@ donors_during_tune:
 - Vicosoprano
 - Vigano San Martino
 - Vigasio
+- Vigo
 - Villach Stadt
 - Villacher Alpe
-- Villamiroglio
+- Villaggio montegrappa
 - Villanova d'Asti
 - Villars-Tiercelin
 - Villnöss
 - Villotta
-- Visp
+- Virgen
 - Vittorio Veneto Ceneda
-- Vogel
 - Vogtareuth (Kläranlage) Bayern
 - Volpino
-- Vorderer Maldonkopf
 - Vorderstocken
+- Vrhnika
 - Vöcklabruck
 - Wachtberg bei Steyr
-- Waging am See-Schnöbling Bayern
+- Waidhofen an der Ybbs
+- Waizenkirchen
 - Waldsee, Bad-Reute Baden-Württemberg
 - Wandspitze Windstation
-- Wanne
+- Warth
 - Wasserbergfirst
 - Weihenstephan-Dürnast Bayern
 - Weilheim-Bierbronnen Baden-Württemberg
 - Weingarten, Kr. Ravensburg Baden-Württemberg
 - Weissfluhjoch
-- Weitra
 - Wels-Schleißheim
+- Welsberg
 - Wenghorn
-- Wielenbach (Demollstr.) Bayern
+- Westliches Gamshorn
 - Wien Donaufeld
 - Wien Hohe Warte
 - Wien Innere Stadt
 - Wien Jubiläumswarte
-- Wien Mariabrunn
 - Wien Stammersdorf
 - Wien Unterlaa
+- Wiener Neustadt Flugplatz
 - Wieselburg
-- Wiggis
 - Wildsee
+- Windischgarsten
 - Wolfsegg
 - Wolkersdorf
 - Wynau
+- Wädenswil
 - Wörterberg
 - Zané
 - Ze Seewe
+- Zell am See
 - Zeltweg
 - Zermatt
 - Zgornja Kapla
 - Zinasco Vecchio
+- Zirkitzen
 - Zirmkogel Windstation
-- Zoppola
+- Zugspitze Bayern
 - Zwerndorf
 - Zwölferkogel
 - Zürich / Affoltern
+- Zürich / Fluntern
 - Zürich / Kloten
 - borgnano
 - cascina Barisona
 - castelminio
-- centro
+- cippo degli arditi
 - collina
+- dolina Campomolon
 - dolina Toraro
-- fraz. Urbiano
+- lago di cavedine
+- località Sciessere
 - osservatorio
 - ovest
 - prato di correggio
 - rifugio Campolongo
 - strada dei Santi 4 fraz Assizzi
 - tezze arzignano
+- via Ludovico Ariosto
 - via Malogno, 2
 - via caltana ovest
 - zona industriale
-n_tune_targets: 173
-n_donors_during_tune: 979
+- "Å kocjan (DivaÄ\x8Da)"
+n_tune_targets: 186
+n_donors_during_tune: 1057
 variable: wind_mean
 fraction: 0.15
 seed: 43

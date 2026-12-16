@@ -32,7 +32,7 @@ import sys
 CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
 from shared.ingest_paths import pipeline_output_dirs
-from shared.qc_grid import interpolate_micro_gaps_keep_index, reindex_full_30min
+# micro-gap and 30min reindex disabled
 
 _DIRS = pipeline_output_dirs("Niederschlag")
 INPUT_FULL_DIR = _DIRS["full"]
@@ -43,12 +43,12 @@ OUTPUT_QC_DIR = _DIRS["qc"]
 
 VARIABLE_SUFFIX = "_precip"
 
-FREQ_MINUTES      = 30
-STEPS_PER_HOUR    = 60 // FREQ_MINUTES
+FREQ_MINUTES      = 60
+STEPS_PER_HOUR    = 1
 
 HARD_MIN          = 0.0
-HARD_MAX          = 50.0
-SPIKE_THRESHOLD   = 30.0
+HARD_MAX          = 200.0
+# None  # spike removed removed
 STUCK_HOURS       = 3.0
 STUCK_TOL         = 0.05
 
@@ -157,17 +157,14 @@ def find_k_nearest_neighbors(target_id: str, all_coords: dict, k: int = 5) -> li
     return [sid for _, sid in dists[:k]]
 
 
-# ==================== UPDATED QC FUNCTION (unchanged logic) ====================
+# ==================== UPDATED QC FUNCTION (hourly, single-station) ====================
 def apply_precip_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> pd.DataFrame:
     if df.empty or "value" not in df.columns:
         return df
 
-    # === ROBUST TIMESTAMP ===
     if "timestamp" in df.columns:
         df = df.set_index("timestamp")
-    elif isinstance(df.index, pd.DatetimeIndex):
-        pass
-    else:
+    elif not isinstance(df.index, pd.DatetimeIndex):
         for col in ["time", "datetime", "DateTime", "obs_time"]:
             if col in df.columns:
                 df = df.set_index(col)
@@ -182,35 +179,20 @@ def apply_precip_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> pd
     if df.empty:
         return df.reset_index() if isinstance(df.index, pd.DatetimeIndex) else df
 
-    # === STEP 1: Data integrity ===
-    if len(df) > 1:
-        diffs = df.index.to_series().diff().dt.total_seconds() / 60
-        gap_mask = (diffs > FREQ_MINUTES * 1.5) & (diffs < 60 * 24)
-        n_gaps = int(gap_mask.sum())
-        if logger and n_gaps > 0:
-            logger.debug(f"  [{station_name}] {n_gaps} gaps detected (not removed)")
-
     original_valid = int(df["value"].notna().sum())
     if original_valid == 0:
         return df.reset_index() if isinstance(df.index, pd.DatetimeIndex) else df
 
-    flagged = {"range": 0, "spike": 0, "stuck": 0}
+    flagged = {"range": 0, "stuck": 0, "zero_run": 0, "four_month": 0}
 
-    # === STEP 2: Gross range / physical limits ===
+    # Hard range (mm/h)
     hard_mask = (df["value"] < HARD_MIN) | (df["value"] > HARD_MAX)
     flagged["range"] = int(hard_mask.sum())
     df.loc[hard_mask, "value"] = np.nan
 
-    # === STEP 3: Rate / spike check (true step) ===
-    df["diff"] = df["value"].diff().abs()
-    spike_mask = (df["diff"] > SPIKE_THRESHOLD) & df["value"].notna()
-    flagged["spike"] = int(spike_mask.sum())
-    df.loc[spike_mask, "value"] = np.nan
-
-    # === STEP 4: Stuck / flat-line NON-ZERO only ===
+    # Stuck non-zero (existing)
     min_stuck_steps = int(STUCK_HOURS * STEPS_PER_HOUR)
-    is_small_change = ((df["value"].diff().abs() < STUCK_TOL).fillna(False) & 
-                       (df["value"] > 0.01)).astype(int)
+    is_small_change = ((df["value"].diff().abs() < STUCK_TOL).fillna(False) & (df["value"] > 0.01)).astype(int)
     df["run_id"] = (is_small_change.diff() != 0).cumsum()
     run_len = df.groupby("run_id")["run_id"].transform("size")
     stuck_in_run = (is_small_change == 1) & (run_len >= min_stuck_steps)
@@ -219,38 +201,50 @@ def apply_precip_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> pd
     flagged["stuck"] = int(stuck_mask.sum())
     df.loc[stuck_mask, "value"] = np.nan
 
-    # === MICRO-GAP INTERPOLATION (after all QC) ===
-    if len(df) > 0:
-        df, n_pts = interpolate_micro_gaps_keep_index(df, max_gap_hours=2.0, col="value")
-        n_gaps = int(n_pts > 0)
-        if n_pts > 0 and logger:
-            logger.info(f"  [{station_name}] Micro-gap interpolation: {n_gaps} gaps filled, {n_pts} points interpolated (<=2h)")
+    # Contiguous exact-zero runs > 120 days
+    is_zero = (df["value"] == 0).astype(int)
+    df["zero_run_id"] = (is_zero.diff() != 0).cumsum()
+    zero_run_len = df.groupby("zero_run_id")["zero_run_id"].transform("size")
+    long_zero = (is_zero == 1) & (zero_run_len > 120 * 24)  # hours
+    flagged["zero_run"] = int(long_zero.sum())
+    df.loc[long_zero, "value"] = np.nan
+
+    # 4-month non-overlapping calendar blocks: coverage >= 0.9 and sum < 2 mm
+    if not df.empty:
+        df_reset = df.reset_index()
+        # timezone-safe 4-month blocks
+        ts_naive = df_reset["timestamp"].dt.tz_localize(None)
+        df_reset["period"] = (ts_naive.dt.year * 3 + (ts_naive.dt.month - 1) // 4)
+        for period, group in df_reset.groupby("period"):
+            valid = group["value"].notna()
+            if valid.mean() >= 0.9 and group.loc[valid, "value"].sum() < 2.0:
+                df.loc[group["timestamp"], "value"] = np.nan
+                flagged["four_month"] += int(valid.sum())
 
     # Cleanup
-    temp_cols = [c for c in df.columns if c.startswith(("diff", "run_id"))]
+    temp_cols = [c for c in df.columns if c.startswith(("diff", "run_id", "zero_run"))]
     df = df.drop(columns=temp_cols, errors="ignore")
 
     if isinstance(df.index, pd.DatetimeIndex):
         df = df.reset_index()
     if "timestamp" not in df.columns and "index" in df.columns:
         df = df.rename(columns={"index": "timestamp"})
-
     if "is_missing" in df.columns:
         df["is_missing"] = df["value"].isna()
 
     total_flagged = sum(flagged.values())
     if logger is not None and total_flagged > 0:
         pct = total_flagged / original_valid * 100
-        logger.info(f"QC v1.2.1 | flagged {total_flagged} ({pct:.1f}%) | "
-                    f"range={flagged['range']}, spike={flagged['spike']}, "
-                    f"stuck={flagged['stuck']} (â‰¥{STUCK_HOURS}h non-zero @ {STUCK_TOL} mm tol)")
+        logger.info(f"QC hourly | flagged {total_flagged} ({pct:.1f}%) | "
+                    f"range={flagged['range']}, stuck={flagged['stuck']}, "
+                    f"zero_run={flagged['zero_run']}, four_month={flagged['four_month']}")
 
     return df
 
 
 # ==================== WORKER (updated for v1.2.1) ====================
 def process_one_station(args):
-    pq_path, output_dir, output_suffix, bad_months_set, station_id = args
+    pq_path, output_dir, output_suffix, station_id = args
     try:
         df = pd.read_parquet(pq_path)
 
@@ -258,24 +252,6 @@ def process_one_station(args):
             df = df.rename(columns={"hoehe": "height"})
 
         df_clean = apply_precip_qc(df, logger=logger, station_name=station_id)
-
-        # === NEW v1.2.1: Mask suspicious zero months (after per-value QC) ===
-        if bad_months_set and not df_clean.empty:
-            # ensure we have a proper timestamp column
-            if isinstance(df_clean.index, pd.DatetimeIndex):
-                df_clean = df_clean.reset_index().rename(columns={"index": "timestamp"})
-            elif "timestamp" not in df_clean.columns:
-                df_clean = df_clean.reset_index().rename(columns={"index": "timestamp"})
-
-            df_clean["timestamp"] = pd.to_datetime(df_clean["timestamp"], utc=True, errors="coerce")
-            df_clean["month"] = df_clean["timestamp"].dt.to_period("M").astype(str)
-            mask = df_clean["month"].isin(list(bad_months_set))
-            n_masked = int(mask.sum())
-            if n_masked > 0:
-                df_clean.loc[mask, "value"] = np.nan
-                if "is_missing" in df_clean.columns:
-                    df_clean.loc[mask, "is_missing"] = True
-                logger.info(f"  [{station_id}] Masked {n_masked} rows in {len(bad_months_set)} suspicious zero month(s)")
 
         # === FINAL SAFEGUARD ===
         if "index" in df_clean.columns and "timestamp" not in df_clean.columns:
@@ -316,9 +292,9 @@ def process_one_station(args):
 
 # ==================== MAIN (v1.2.1 with spatial zero-month validation - FIXED) ====================
 def main():
-    logger.info("=== PRECIPITATION FINAL CLEANER v1.2.1 (spatial zero-month QC) START ===")
+    logger.info("=== PRECIPITATION FINAL CLEANER v1.2.1 (single-station QC) START ===")
     logger.info(f"Source: {INPUT_FULL_DIR}  ->  Destination: {OUTPUT_QC_DIR}")
-    logger.info(f"Thresholds (UNCHANGED): hard {HARD_MIN}â€“{HARD_MAX} mm/30min | spike >{SPIKE_THRESHOLD} mm/30min | "
+    logger.info(f"Thresholds: hard {HARD_MIN}–{HARD_MAX} mm/h | spike removed | "
                 f"stuck â‰¥{STUCK_HOURS}h non-zero (tol {STUCK_TOL} mm) | 30-min data")
     logger.info(f"NEW in v1.2.x: Neighbour-based zero-month validation (k={NEIGHBOR_K}) on raw monthly sums")
     logger.info(f"Parallel workers: {mp.cpu_count() - 1}")
@@ -347,93 +323,16 @@ def main():
     files_to_process = [files[0] for files in coord_to_files.values()]
     logger.info(f"After deduplication: {len(files_to_process)} unique stations (removed {duplicates_found} duplicates)")
 
-    # ==================== NEW v1.2.1: COLLECT METADATA + IDENTIFY BAD MONTHS (FIXED column name) ====================
-    logger.info("Collecting raw monthly totals and coordinates for neighbour validation...")
+        # Neighbour-based zero-month QC disabled for evaluation independence
 
-    all_coords = {}
-    monthly_totals = {}          # station_id -> {"2020-01": sum, ...}
-    station_info = {}            # station_id -> metadata + file_path
-    bad_months_map = {}          # station_id -> set of bad 'YYYY-MM' strings
-
-    for pq_path in files_to_process:
-        try:
-            # FIX: request the REAL column name present in the parquet files ("height")
-            df = pd.read_parquet(pq_path, columns=["timestamp", "value", "lat", "lon", "station", "name", "height"])
-            if df.empty or "value" not in df.columns:
-                continue
-
-            # rename for internal consistency (same as worker)
-            if "height" in df.columns:
-                df = df.rename(columns={"height": "hoehe"})
-
-            station_id = str(df["station"].iloc[0])
-            lat = float(df["lat"].iloc[0]) if pd.notna(df["lat"].iloc[0]) else None
-            lon = float(df["lon"].iloc[0]) if pd.notna(df["lon"].iloc[0]) else None
-
-            all_coords[station_id] = (lat, lon)
-            station_info[station_id] = {
-                "name": str(df["name"].iloc[0]) if "name" in df.columns else station_id,
-                "hoehe": float(df["hoehe"].iloc[0]) if "hoehe" in df.columns and pd.notna(df["hoehe"].iloc[0]) else None,
-                "lat": lat,
-                "lon": lon,
-                "file_path": pq_path
-            }
-
-            # monthly accumulated totals from RAW data
-            df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
-            df = df.dropna(subset=["timestamp", "value"])
-            if not df.empty:
-                df["month"] = df["timestamp"].dt.to_period("M")
-                monthly = df.groupby("month")["value"].sum()
-                monthly_totals[station_id] = {str(m): float(s) for m, s in monthly.items()}
-            else:
-                monthly_totals[station_id] = {}
-        except Exception as e:
-            logger.warning(f"  Metadata collection failed for {pq_path.name}: {e}")
-            continue
-
-    logger.info(f"  Collected metadata for {len(all_coords)} stations.")
-
-    # Compute k nearest neighbours (brute-force is efficient for typical station counts)
-    logger.info(f"Computing {NEIGHBOR_K} nearest neighbours per station (haversine distance)...")
-    neighbor_map = {sid: find_k_nearest_neighbors(sid, all_coords, NEIGHBOR_K)
-                    for sid in all_coords}
-
-    # Identify suspicious zero months
-    NEIGH_MONTH_MIN_MM = 10.0   # neighbour must be meaningfully wet
-    NEIGH_MIN_CONFIRM = 4       # at least 4 of 5
-    logger.info(f"Identifying suspicious zero months (my sum==0 but >={NEIGH_MIN_CONFIRM} of k={NEIGHBOR_K} neighbours have >{NEIGH_MONTH_MIN_MM} mm)...")
-    total_bad_months = 0
-    stations_with_bad_months = 0
-    for station_id, my_monthly in monthly_totals.items():
-        bad = set()
-        neighs = neighbor_map.get(station_id, [])
-        for month_str, my_sum in my_monthly.items():
-            if my_sum > 0:
-                continue
-            rain_neighs = sum(
-                1 for nid in neighs
-                if monthly_totals.get(nid, {}).get(month_str, 0.0) > NEIGH_MONTH_MIN_MM
-            )
-            if len(neighs) >= NEIGH_MIN_CONFIRM and rain_neighs >= NEIGH_MIN_CONFIRM:
-                bad.add(month_str)
-        bad_months_map[station_id] = bad
-        if bad:
-            stations_with_bad_months += 1
-            total_bad_months += len(bad)
-            logger.info(f"  [{station_id}] {len(bad)} suspicious zero month(s) will be masked to NaN")
-
-    logger.info(f"Stations with at least one suspicious zero month: {stations_with_bad_months}")
-    logger.info(f"Total suspicious zero months flagged across dataset: {total_bad_months}")
-    # ==================== END NEW v1.2.1 BLOCK ====================
 
     logger.info(f"Processing {len(files_to_process)} unique stations in parallel...")
 
-    # Build tasks including the pre-computed bad_months_set for each station
+    # Build tasks (neighbour QC disabled)
     tasks = []
-    for station_id, info in station_info.items():
-        bad_set = bad_months_map.get(station_id, set())
-        tasks.append((info["file_path"], OUTPUT_QC_DIR, "_final_qc", bad_set, station_id))
+    for f in files_to_process:
+        station_id = f.stem.replace("_precip", "")
+        tasks.append((f, OUTPUT_QC_DIR, "_final_qc", station_id))
 
     with mp.Pool(mp.cpu_count() - 1) as pool:
         results = pool.map(process_one_station, tasks)
@@ -442,23 +341,10 @@ def main():
         if "ERROR" in r:
             logger.error(r)
 
-    logger.info("=== PRECIPITATION FINAL CLEANER v1.2.1 (spatial zero-month QC) FINISHED ===")
+    logger.info("=== PRECIPITATION FINAL CLEANER v1.2.1 (single-station QC) FINISHED ===")
     logger.info(f"Output: {OUTPUT_QC_DIR}")
     logger.info(f"Log: {LOG_FILE}")
-
-
-
-
-    # === SPATIAL QC (k=10, elev cap 800 m, precip isolated-wet rule) ===
-    try:
-        from shared.spatial_qc import apply_spatial_qc_to_directory
-        n_spatial = apply_spatial_qc_to_directory(
-            OUTPUT_QC_DIR, variable="precip", k=10, elev_cap_m=800.0,
-            min_valid=7, mad_multiplier=4.0, precip_mode=True, logger=logger,
-        )
-        logger.info(f"Spatial QC removed {n_spatial} precipitation values")
-    except Exception as e:
-        logger.error(f"Spatial QC failed: {e}")
+    # Spatial QC disabled for evaluation independence
 
 if __name__ == "__main__":
     main()

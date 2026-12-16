@@ -1,7 +1,7 @@
 ﻿#!/usr/bin/env python3
 """
 Master Thesis - Wind Speed Data Pipeline (v3.0)
-Strict exact regrid, 30% coverage, new folder structure, thorough logging.
+Strict hourly mean regrid, 20% coverage, new folder structure, thorough logging.
 """
 
 import pandas as pd
@@ -20,6 +20,7 @@ import sys
 
 CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
+from shared.hourly_regrid import regrid_to_hourly
 from shared.ingest_paths import (
     variable_source_dir,
     pipeline_output_dirs,
@@ -42,7 +43,7 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 COVERAGE_THRESHOLD = 20.0
 FULL_PERIOD_START = pd.Timestamp("2020-01-01 00:00:00", tz="UTC")
-FULL_PERIOD_END   = pd.Timestamp("2025-12-31 23:30:00", tz="UTC")
+FULL_PERIOD_END   = pd.Timestamp("2025-12-31 23:00:00", tz="UTC")
 
 LOG_FILE = LOG_DIR / f"pipeline_{VARIABLE.lower()}_{datetime.now():%Y%m%d_%H%M%S}.log"
 logging.basicConfig(
@@ -369,7 +370,7 @@ def process_station(json_path: Path) -> Dict:
     stats["valid_rows"] = int(df["value"].notna().sum())
 
     agg_mode = "sum" if VARIABLE == "PRECIP" else "exact"
-    df_full = regrid_to_30min_strict(df, FULL_PERIOD_START, FULL_PERIOD_END, agg=agg_mode)
+    df_full = regrid_to_hourly(df, FULL_PERIOD_START, FULL_PERIOD_END, how="mean")
     stats["coverage_pct"] = coverage_percent(df_full)
 
     if stats["coverage_pct"] >= COVERAGE_THRESHOLD:
@@ -411,7 +412,7 @@ def save_statistics(all_stats: List[Dict]):
 # ==================== MAIN (identical) ====================
 
 def main():
-    logger.info(f"=== {VARIABLE} PIPELINE START (strict exact regrid, 30% threshold) ===")
+    logger.info(f"=== {VARIABLE} PIPELINE START (strict exact regrid, 20% threshold) ===")
     logger.info(f"Input: {ROOT} | Output Data folder: {AAAData}")
 
     json_files = list_network_jsons(ROOT, list(NETWORK_PARSERS.keys()))

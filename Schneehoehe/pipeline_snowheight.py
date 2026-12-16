@@ -99,32 +99,27 @@ def ensure_utc(df: pd.DataFrame, network: str) -> pd.DataFrame:
         df["timestamp"] = df["timestamp"].dt.tz_localize("UTC")
     return df
 
-def regrid_to_30min_snow(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, exact_only: bool = False) -> pd.DataFrame:
-    """Snowheight regrid.
-    Normal (other networks): nearest 14 min + ffill (persists).
-    DWD daily: exact match only at 06:00 UTC, no ffill, no tolerance.
+def regrid_to_hourly_snow(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, exact_only: bool = False) -> pd.DataFrame:
+    """Snowheight regrid to hourly.
+    exact_only (DWD daily): place value only on the exact hour (typically 06:00), rest NaN.
+    Otherwise: mean of any observations that fall into the hour; no ffill, no invention.
     """
     if df.empty:
-        idx = pd.date_range(start, end, freq="30min", tz="UTC")
+        idx = pd.date_range(start, end, freq="h", tz="UTC")
         return pd.DataFrame({"timestamp": idx, "value": np.nan})
 
     df = df.copy().set_index("timestamp").sort_index()
     df = df[~df.index.duplicated(keep='first')]
 
-    target_idx = pd.date_range(start, end, freq="30min", tz="UTC")
-    regridded = pd.DataFrame(index=target_idx, columns=["value"], dtype=float)
-    regridded.index.name = "timestamp"
+    target_idx = pd.date_range(start, end, freq="h", tz="UTC")
 
     if exact_only:
-        # DWD daily: only the exact 06:00 slot gets the value. Everything else stays missing.
-        regridded["value"] = df["value"].reindex(target_idx)
+        # Place only exact hour matches (e.g. 06:00 daily).
+        regridded = df["value"].reindex(target_idx).to_frame(name="value")
     else:
-        regridded["value"] = df["value"].reindex(
-            target_idx,
-            method="nearest",
-            tolerance=pd.Timedelta(minutes=14)
-        ).ffill()
+        regridded = df["value"].resample("h", origin="start_day", label="right").mean().reindex(target_idx).to_frame(name="value")
 
+    regridded.index.name = "timestamp"
     regridded = regridded.reset_index()
     regridded["is_missing"] = regridded["value"].isna()
 
@@ -414,7 +409,7 @@ def process_station(json_path: Path) -> Dict:
                 daily[col] = df[col].iloc[0]
         df = daily.drop(columns=["date"])
 
-    df_full = regrid_to_30min_snow(df, FULL_PERIOD_START, FULL_PERIOD_END, exact_only=exact_only)
+    df_full = regrid_to_hourly_snow(df, FULL_PERIOD_START, FULL_PERIOD_END, exact_only=exact_only)
     stats["full_coverage_pct"] = coverage_percent(df_full)
 
     if exact_only or (stats["full_coverage_pct"] >= COVERAGE_THRESHOLD):

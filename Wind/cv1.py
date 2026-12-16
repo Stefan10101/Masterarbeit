@@ -22,7 +22,7 @@ import sys
 CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
 from shared.ingest_paths import pipeline_output_dirs
-from shared.qc_grid import interpolate_micro_gaps_keep_index, reindex_full_30min
+# micro-gap disabled
 
 _DIRS = pipeline_output_dirs("Wind")
 INPUT_FULL_DIR = _DIRS["full"]
@@ -33,8 +33,8 @@ OUTPUT_QC_DIR = _DIRS["qc"]
 
 VARIABLE_SUFFIX = "_wind"
 
-FREQ_MINUTES      = 30
-STEPS_PER_HOUR    = 60 // FREQ_MINUTES
+FREQ_MINUTES      = 60
+STEPS_PER_HOUR    = 1
 
 HARD_MIN          = 0.0
 HARD_MAX          = 80.0
@@ -231,12 +231,19 @@ def apply_wind_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> pd.D
     flagged["icing"] = int(icing_mask.sum())
     df.loc[icing_mask, "value"] = np.nan
 
-    # === MICRO-GAP INTERPOLATION (after all QC) ===
-    if len(df) > 0:
-        df, n_pts = interpolate_micro_gaps_keep_index(df, max_gap_hours=2.0, col="value")
-        n_gaps = int(n_pts > 0)
-        if n_pts > 0 and logger:
-            logger.info(f"  [{station_name}] Micro-gap interpolation: {n_gaps} gaps filled, {n_pts} points interpolated (<=2h)")
+# micro-gap interpolation disabled
+
+    # Near-zero run: contiguous values < 0.01 m/s for > 72 h
+    is_near_zero = (df["value"] < 0.01).astype(int)
+    df["nz_run_id"] = (is_near_zero.diff() != 0).cumsum()
+    nz_run_len = df.groupby("nz_run_id")["nz_run_id"].transform("size")
+    long_nz = (is_near_zero == 1) & (nz_run_len > 72)
+    df.loc[long_nz, "value"] = np.nan
+
+    # Series-level: fraction of values < 0.1 m/s > 0.95 and mean < 0.2
+    valid = df["value"].notna()
+    if valid.sum() > 100 and (df.loc[valid, "value"] < 0.1).mean() > 0.95 and df.loc[valid, "value"].mean() < 0.2:
+        df.loc[valid, "value"] = np.nan
 
     # Cleanup
     temp_cols = [c for c in df.columns if c.startswith(("diff", "run_id", "roll_std"))]
@@ -356,20 +363,7 @@ def main():
     logger.info("=== WIND SPEED FINAL CLEANER v1.1 (pipeline v3) FINISHED ===")
     logger.info(f"Output: {OUTPUT_QC_DIR}")
     logger.info(f"Log: {LOG_FILE}")
-
-
-
-
-    # === SPATIAL QC (k=10, elev cap 800 m, 5×MAD) ===
-    try:
-        from shared.spatial_qc import apply_spatial_qc_to_directory
-        n_spatial = apply_spatial_qc_to_directory(
-            OUTPUT_QC_DIR, variable="wind", k=10, elev_cap_m=800.0,
-            min_valid=7, mad_multiplier=5.0, precip_mode=False, logger=logger,
-        )
-        logger.info(f"Spatial QC removed {n_spatial} wind values")
-    except Exception as e:
-        logger.error(f"Spatial QC failed: {e}")
+    # Spatial QC disabled for evaluation independence
 
 if __name__ == "__main__":
     main()

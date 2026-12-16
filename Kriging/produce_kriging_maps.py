@@ -148,22 +148,16 @@ def main():
         kcfg = cfg_to_kriging(cfg, tuned)
         print(f"\n>>> {var}  trend={kcfg.trend}  k={kcfg.k}  family={kcfg.family}  "
               f"az={kcfg.alpha_z}  r={kcfg.aniso_ratio}  int={kcfg.interactions}  rh_t={kcfg.rh_t_mode}")
-        print(f"  fitting on {len(fit):,} train+dev rows")
-        model = KrigingInterpolator(kcfg)
-        model.pack = pack
-        info = model.fit(fit, var, time_res, cfg)
+        path = get_kriging_model_path(var, time_res)
         t_model = None
-        if str(var).lower().startswith("rh") and kcfg.rh_t_mode == "predicted" and "temp_mean" in fit.columns:
-            t_model = KrigingInterpolator(kcfg)
-            t_model.pack = pack
-            t_model.fit(fit, "temp_mean", time_res, cfg)
-        print(f"  fit done  n_regimes={info['n_regimes']}  "
-              f"vgm_pairs={info['vgm'].get('n_pairs')}  "
-              f"range={info['vgm'].get('range'):.0f}")
-        if save_model:
-            path = get_kriging_model_path(var, time_res)
-            joblib.dump(model.state_dict(), path)
-            print(f"  model → {path}")
+        if not path.exists():
+            raise FileNotFoundError(
+                f"{var}: no frozen Kriging model at {path}. "
+                "Run Kriging/train_kriging.py first; produce only interpolates."
+            )
+        model = KrigingInterpolator.from_state(joblib.load(path))
+        model.pack = pack
+        print(f"  loaded frozen model ← {path}")
 
         for res in resolutions:
             grid_path = get_master_grid_path(grid_method, res)

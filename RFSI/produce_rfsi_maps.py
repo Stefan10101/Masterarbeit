@@ -172,7 +172,7 @@ def grid_landcover_flat(grid_crop) -> np.ndarray:
 def main():
     import argparse
     import xarray as xr
-    from joblib import dump
+    from joblib import dump, load
     p = argparse.ArgumentParser()
     p.add_argument("--variables", nargs="*", default=None)
     p.add_argument("--quick", action="store_true")
@@ -279,31 +279,16 @@ def main():
             print("  too few stations — skip")
             continue
 
-        X_cov, encoder = prepare_covariates(
-            fit_valid, fit_encoder=True, use_elev=use_elev, use_lc=use_lc,
-            extras=extras_for_var(fit_valid, var, rh_t_mode, cfg),
-        )
-        model = RFSI(
-            n_obs=n_obs, rf_params=var_params,
-            two_step=bool(rfsi_cfg.get("two_step", True)) and two_step_var(var),
-            tau_wet=float(rfsi_cfg.get("tau_wet", 0.5)),
-            var_name=var,
-        )
-        print("  fitting pooled forest …")
-        model.fit_pooled(
-            times=fit_valid["time"].to_numpy(),
-            coords=fit_valid[["x", "y"]].to_numpy(),
-            z=fit_valid[var].to_numpy(),
-            X_cov=X_cov,
-            min_stations=MIN_STATIONS,
-        )
-        print(f"  trained on {model.n_train_rows_:,} rows, {model.n_features_} features")
-
-        if SAVE_MODEL:
-            model_path = get_rfsi_model_path(var, TIME_RES)
-            dump({"model": model, "encoder": encoder, "variable": var,
-                  "n_obs": n_obs, "rf_params": var_params}, model_path)
-            print(f"  saved model → {model_path}")
+        model_path = get_rfsi_model_path(var, TIME_RES)
+        if not model_path.exists():
+            raise FileNotFoundError(
+                f"{var}: no frozen RFSI model at {model_path}. "
+                "Run RFSI/train_rfsi.py first; produce only interpolates."
+            )
+        blob = load(model_path)
+        model = blob["model"]
+        encoder = blob.get("encoder")
+        print(f"  loaded frozen model ← {model_path}")
 
 
         for res in RESOLUTIONS:

@@ -18,11 +18,16 @@ import numpy as np
 import pandas as pd
 
 WINDOW = pd.Timedelta(hours=24)
-STEPS_30MIN = 48  # 24 h / 30 min
-MIN_PERIODS = 40  # require most of the window (gaps allowed)
 MIN_HN_CM = 4.0
 MIN_P_MM = 2.0
 SLR_CLIP = (2.0, 60.0)
+
+def _min_periods_for(step: pd.Timedelta) -> int:
+    """Require ~80 % of the 24 h window to be present, regardless of native step."""
+    if step is None or pd.isna(step) or step <= pd.Timedelta(0):
+        return 20
+    n = int(round(WINDOW / step))
+    return max(1, int(0.8 * n))
 
 
 def slr_from_half_hourly(ts: pd.Series, hs_cm: pd.Series, precip_mm: pd.Series) -> pd.DataFrame:
@@ -54,10 +59,14 @@ def slr_from_half_hourly(ts: pd.Series, hs_cm: pd.Series, precip_mm: pd.Series) 
     aligned = out.loc[endpoints].join(hs_lag.rename("hs_lag"), how="left")
 
     # precip sum over the closed 24 h window; require most steps present
-    p_roll = out["precip_mm"].rolling(window=WINDOW, min_periods=MIN_PERIODS).sum()
+    # detect native step so the same code works for 30-min and hourly
+    diffs = out.index.to_series().diff().dropna()
+    step = diffs.median() if not diffs.empty else pd.Timedelta(hours=1)
+    min_p = _min_periods_for(step)
+    p_roll = out["precip_mm"].rolling(window=WINDOW, min_periods=min_p).sum()
     n_roll = out["precip_mm"].rolling(window=WINDOW, min_periods=1).count()
     aligned["p_24h"] = np.where(
-        n_roll.reindex(endpoints).ge(MIN_PERIODS),
+        n_roll.reindex(endpoints).ge(min_p),
         p_roll.reindex(endpoints),
         np.nan,
     )

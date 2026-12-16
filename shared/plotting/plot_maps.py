@@ -17,6 +17,7 @@ import xarray as xr
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from PIL import Image
 from joblib import Parallel, delayed
 import time
 import warnings
@@ -124,27 +125,58 @@ def get_input_nc_files():
         res_patterns = [f"res_{r}m" for r in resolutions] + [f"{r}m" for r in resolutions]
         nc_files = [f for f in nc_files if any(r in f for r in res_patterns)]
 
-    # Period filter: keep a file if it contains the requested range, OR if it
-    # embeds no date range at all (SMACNP style). Drop only files that carry
-    # a different explicit range.
+    # Period filter: keep a file if its embedded date range overlaps the
+    # requested period, OR if the filename carries no date range (SMACNP).
+    # Produce scripts write the full 2020-2025 span in the name, so an exact
+    # string match on 20250401-20250431 would drop every standard file.
     time_period = PLOTTING_CFG.get("time_period")
     if time_period:
-        date_range = re.compile(r"\d{8}-\d{8}")
+        import pandas as pd
+        date_range = re.compile(r"(\d{8})-(\d{8})")
+        try:
+            req_start = pd.Timestamp(time_period[:8])
+            req_end = pd.Timestamp(time_period[9:17])
+        except Exception:
+            req_start = req_end = None
         kept = []
         for f in nc_files:
             name = Path(f).name
-            if time_period in name or not date_range.search(name):
+            m = date_range.search(name)
+            if m is None:
+                kept.append(f)
+                continue
+            if req_start is None:
+                kept.append(f)
+                continue
+            f_start = pd.Timestamp(m.group(1))
+            f_end = pd.Timestamp(m.group(2))
+            if f_start <= req_end and f_end >= req_start:
                 kept.append(f)
         dropped = len(nc_files) - len(kept)
         if dropped:
             print(f"  time_period '{time_period}': kept {len(kept)} "
-                  f"(incl. files with no date range), dropped {dropped}")
+                  f"(overlapping or undated), dropped {dropped}")
         nc_files = kept
 
     time_res_filter = PLOTTING_CFG.get("time_resolution")
     if time_res_filter:
         key = str(time_res_filter).lower()
         nc_files = [f for f in nc_files if key in Path(f).name.lower() or key in str(f).lower()]
+
+    variables = PLOTTING_CFG.get("variables") or []
+    if variables:
+        vars_l = [str(v).lower() for v in variables]
+        nc_files = [f for f in nc_files if any(v in Path(f).name.lower() or v in str(f).lower() for v in vars_l)]
+
+    methods = PLOTTING_CFG.get("methods") or []
+    if methods:
+        meth_l = [str(m).upper() for m in methods]
+        kept = []
+        for f in nc_files:
+            parts = [x.upper() for x in Path(f).parts]
+            if any(m in parts or any(m in p for p in parts) for m in meth_l):
+                kept.append(f)
+        nc_files = kept
 
     return nc_files
 
@@ -434,7 +466,7 @@ def process_one_timestep(args):
         print(f"  Skip existing {out_path}")
         plt.close(fig)
         ds.close()
-        return out_path.name
+        return str(out_path)
     # Retry: Windows + high joblib parallelism can return OSError 22 on open()
     last_err = None
     for attempt in range(3):
@@ -454,7 +486,7 @@ def process_one_timestep(args):
         # Do not raise: one bad file must not abort the whole Parallel run
     plt.close(fig)
     ds.close()
-    return out_path.name
+    return str(out_path)
 
 
 
@@ -466,10 +498,87 @@ def _normalize_spatial_data(ds, data_var, t_idx):
         return "grid", ds["x"].values, ds["y"].values, da.values
 
 
+
+def make_gifs(png_paths, duration_ms: int = 400):
+    """Group PNGs by parent folder and write one GIF per group.
+
+    Skips truncated or unreadable frames so one bad PNG does not abort the rest.
+    """
+    from collections import defaultdict
+    groups = defaultdict(list)
+    for p in png_paths:
+        if not p:
+            continue
+        path = Path(p)
+        if not path.exists() or path.stat().st_size < 1000:
+            print(f"  skip missing/tiny {path}")
+            continue
+        groups[path.parent].append(path)
+
+    for folder, frames in groups.items():
+        frames = sorted(frames)
+        good = []
+        for f in frames:
+            try:
+                im = Image.open(f)
+                im.load()  # force full read so truncated files raise here
+                good.append(im.convert("RGB"))
+                im.close()
+            except Exception as e:
+                print(f"  skip bad frame {f.name}: {e}")
+        if len(good) < 2:
+            print(f"  no GIF for {folder} (only {len(good)} good frames)")
+            for im in good:
+                im.close()
+            continue
+        gif_path = folder / f"{folder.name}_timeseries.gif"
+        try:
+            good[0].save(
+                gif_path,
+                save_all=True,
+                append_images=good[1:],
+                duration=duration_ms,
+                loop=0,
+                optimize=False,
+            )
+            print(f"  GIF → {gif_path}  ({len(good)} frames)")
+        except Exception as e:
+            print(f"  GIF failed for {folder}: {e}")
+        finally:
+            for im in good:
+                im.close()
+
+
 def main():
     print("=" * 80)
     print("Map Plotter | Mode:", get_mode())
     print("=" * 80)
+
+    import argparse
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--variables", nargs="*", default=None)
+    ap.add_argument("--methods", nargs="*", default=None)
+    ap.add_argument("--time-resolution", default=None)
+    ap.add_argument("--months", default=None, help="YYYY-MM, e.g. 2025-04")
+    ap.add_argument("--gif", action="store_true", help="also write a GIF per method/variable")
+    ap.add_argument("--gif-duration", type=int, default=400, help="ms per frame")
+    args, _ = ap.parse_known_args()
+
+    # Apply CLI overrides to the config that get_input_nc_files and the filter use
+    if args.time_resolution:
+        PLOTTING_CFG["time_resolution"] = args.time_resolution
+    if args.variables:
+        PLOTTING_CFG["variables"] = args.variables
+    if args.methods:
+        PLOTTING_CFG["methods"] = args.methods
+    if args.months:
+        # Restrict both the NC file search and the timestep filter
+        year, month = args.months.split("-")
+        PLOTTING_CFG["time_period"] = f"{year}{month}01-{year}{month}31"
+        MAPS_CFG.setdefault("time_filter", {})
+        MAPS_CFG["time_filter"]["years"] = [int(year)]
+        MAPS_CFG["time_filter"]["months"] = [int(month)]
+
 
     nc_files = get_input_nc_files()
     print(f"Found {len(nc_files)} NC file(s)")
@@ -600,6 +709,10 @@ def main():
     )
 
     print(f"\nFinished — {len(results)} maps saved.")
+
+    if args.gif and results:
+        print("\nAssembling GIFs …")
+        make_gifs(results, duration_ms=args.gif_duration)
 
 
 if __name__ == "__main__":

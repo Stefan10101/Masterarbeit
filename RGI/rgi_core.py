@@ -251,7 +251,7 @@ class RGI:
         raw_vals = np.asarray(train_df[var], dtype=np.float64)
         wet_vals = raw_vals[raw_vals > 0.1]
         self._amt_clip = float(np.quantile(wet_vals, 0.99)) if len(wet_vals) else 1e3
-        if self.log_amount:
+        if getattr(self, "log_amount", False):
             train_df = train_df.copy()
             train_df[var] = np.log1p(np.maximum(train_df[var].to_numpy(dtype=np.float64), 0.0))
             if val_df is not None and len(val_df):
@@ -400,7 +400,7 @@ class RGI:
         obs = obs_df.reset_index(drop=True)
         qry = query_df.reset_index(drop=True)
         # Scaler was fit on log1p(amount). Donors must enter in the same space.
-        if self.log_amount:
+        if getattr(self, "log_amount", False):
             obs = obs.copy()
             qry = qry.copy()
             obs[var] = np.log1p(np.maximum(obs[var].to_numpy(dtype=np.float64), 0.0))
@@ -416,7 +416,7 @@ class RGI:
         # Clamp the raw z-score. A runaway head otherwise overflows expm1.
         yhat = np.clip(yhat, -6.0, 6.0)
         yhat = self.scaler.inverse_value(yhat)
-        if self.log_amount:
+        if getattr(self, "log_amount", False):
             cap = float(getattr(self, "_amt_clip", 1e3))
             yhat = np.clip(yhat, 0.0, np.log1p(cap))
             yhat = np.expm1(yhat)
@@ -441,6 +441,9 @@ class RGI:
             "cfg": self.cfg.__dict__,
             "scaler": self.scaler.state_dict() if self.scaler else None,
             "net": self.net.state_dict() if self.net else None,
+            "log_amount": bool(getattr(self, "log_amount", False)),
+            "amt_clip": float(getattr(self, "_amt_clip", 1e3)),
+            "ind": self.ind.state_dict() if self.ind is not None else None,
         }
 
     def save(self, path) -> None:
@@ -455,4 +458,17 @@ class RGI:
         obj.net = obj._build_net(len(obj.scaler.clc_codes))
         obj.net.load_state_dict(blob["net"])
         obj.net.eval()
+        obj.log_amount = bool(blob.get("log_amount", False))
+        obj._amt_clip = float(blob.get("amt_clip", 1e3))
+        ind_blob = blob.get("ind")
+        if ind_blob is not None:
+            ind_cfg = RGIConfig(**{k: v for k, v in ind_blob["cfg"].items() if k in RGIConfig.__dataclass_fields__})
+            ind = cls(ind_cfg)
+            ind.scaler = FeatureScaler.from_state(ind_blob["scaler"])
+            ind.net = ind._build_net(len(ind.scaler.clc_codes))
+            ind.net.load_state_dict(ind_blob["net"])
+            ind.net.eval()
+            ind.log_amount = bool(ind_blob.get("log_amount", False))
+            ind._amt_clip = float(ind_blob.get("amt_clip", 1e3))
+            obj.ind = ind
         return obj

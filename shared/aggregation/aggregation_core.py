@@ -49,7 +49,8 @@ def get_season(month: int) -> str:
     return "Unknown"
 
 
-MIN_PERIOD_COVERAGE = 0.80  # GPCC/REGEN use 0.70; lock >=0.80 as requested
+MIN_PERIOD_COVERAGE = 0.80  # default for continuous variables
+PRECIP_MIN_PERIOD_COVERAGE = 0.95  # higher for precip sums to avoid underestimation
 
 
 def process_station_parquet(
@@ -149,11 +150,13 @@ def process_station_parquet(
             src = df[raw_col]
             count = src.resample(resample_rule).count()
             expected = src.resample(resample_rule).size()
-            enough = (count / expected.replace(0, np.nan)) >= min_coverage
+            # Use higher threshold for precipitation sums
+            thresh = PRECIP_MIN_PERIOD_COVERAGE if ("precip" in raw_col.lower() and stat == "sum") else min_coverage
+            enough = (count / expected.replace(0, np.nan)) >= thresh
             if resolution == "half_hourly":
                 enough[:] = True
             # Snow is often one observation per day (06:00). Do not require
-            # 80 % of the 48 half-hour slots; one real observation is enough.
+            # high fraction of slots; one real observation is enough.
             if "snow" in raw_col.lower():
                 enough = count >= 1
 

@@ -22,7 +22,7 @@ import sys
 CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
 from shared.ingest_paths import pipeline_output_dirs
-from shared.qc_grid import interpolate_micro_gaps_keep_index, reindex_full_30min
+# micro-gap disabled
 
 _DIRS = pipeline_output_dirs("Luftfeuchte")
 INPUT_FULL_DIR = _DIRS["full"]
@@ -229,8 +229,8 @@ def apply_final_rh_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> 
     long_run_ids = df.loc[stuck_in_run, "run_id"].unique()
     stuck_mask = df["run_id"].isin(long_run_ids) & df["value"].notna()
     if stuck_mask.any():
-        keep = _neighbour_confirms_rh(df, stuck_mask, long_run_ids)
-        stuck_mask = stuck_mask & ~keep
+        pass  # neighbour confirmation disabled for independence
+        pass
     flagged["stuck"] = int(stuck_mask.sum())
     df.loc[stuck_mask, "value"] = np.nan
 
@@ -258,12 +258,27 @@ def apply_final_rh_qc(df: pd.DataFrame, logger=None, station_name: str = "") -> 
     flagged["dry"] = int(dry_mask.sum())
     df.loc[dry_mask, "value"] = np.nan
 
-    # === MICRO-GAP INTERPOLATION (after all QC) ===
-    if len(df) > 0:
-        df, n_pts = interpolate_micro_gaps_keep_index(df, max_gap_hours=2.0, col="value")
-        n_gaps = int(n_pts > 0)
-        if n_pts > 0 and logger:
-            logger.info(f"  [{station_name}] Micro-gap interpolation: {n_gaps} gaps filled, {n_pts} points interpolated (<=2h)")
+# micro-gap interpolation disabled
+
+    # Stuck at 0 % or 100 % for > 96 h
+    is_extreme = ((df["value"] == 0) | (df["value"] == 100)).astype(int)
+    df["ext_run_id"] = (is_extreme.diff() != 0).cumsum()
+    ext_run_len = df.groupby("ext_run_id")["ext_run_id"].transform("size")
+    long_ext = (is_extreme == 1) & (ext_run_len > 96)
+    df.loc[long_ext, "value"] = np.nan
+
+    # Low-variance 30-day window: coverage > 0.9 and std < 1 %
+    if len(df) > 30 * 24:
+        df_reset = df.reset_index() if isinstance(df.index, pd.DatetimeIndex) else df
+        if "timestamp" not in df_reset.columns and isinstance(df.index, pd.DatetimeIndex):
+            df_reset = df.reset_index()
+        # timezone-safe 30-day windows (avoid Period tz warning)
+        ts_naive = df_reset["timestamp"].dt.tz_localize(None)
+        df_reset["window"] = (ts_naive - ts_naive.min()).dt.days // 30
+        for win, group in df_reset.groupby("window"):
+            valid = group["value"].notna()
+            if valid.mean() > 0.9 and group.loc[valid, "value"].std() < 1.0:
+                df.loc[group["timestamp"], "value"] = np.nan
 
     # Cleanup
     temp_cols = [c for c in df.columns if c.startswith(("diff", "run_id", "sat_run_id", "dry_run_id"))]
@@ -372,7 +387,7 @@ def main():
     logger.info(f"Processing {len(files_to_process)} unique stations in parallel...")
 
     meta = _build_rh_meta(files_to_process)
-    logger.info(f"RH neighbour table: {len(meta)} stations, k={STUCK_NEIGHBOUR_K} nearest, tol={STUCK_NEIGHBOUR_TOL} %")
+    logger.info("RH neighbour confirmation disabled")
     tasks = [(f, OUTPUT_QC_DIR, "_final_qc") for f in files_to_process]
     with mp.Pool(max(1, mp.cpu_count() - 1), initializer=_init_rh_worker, initargs=(meta,)) as pool:
         results = pool.map(process_one_station, tasks)
@@ -388,16 +403,7 @@ def main():
 
 
 
-    # === SPATIAL QC (k=10, elev cap 800 m, 4×MAD) ===
-    try:
-        from shared.spatial_qc import apply_spatial_qc_to_directory
-        n_spatial = apply_spatial_qc_to_directory(
-            OUTPUT_QC_DIR, variable="rh", k=10, elev_cap_m=800.0,
-            min_valid=7, mad_multiplier=4.0, precip_mode=False, logger=logger,
-        )
-        logger.info(f"Spatial QC removed {n_spatial} RH values")
-    except Exception as e:
-        logger.error(f"Spatial QC failed: {e}")
+        # Spatial QC disabled for evaluation independence
 
 if __name__ == "__main__":
     main()

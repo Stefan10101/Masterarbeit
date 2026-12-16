@@ -23,7 +23,7 @@ import sys
 CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
 from shared.ingest_paths import pipeline_output_dirs
-from shared.qc_grid import interpolate_micro_gaps_keep_index, reindex_full_30min
+# micro-gap disabled
 
 _DIRS = pipeline_output_dirs("Schneehoehe")
 INPUT_FULL_DIR = _DIRS["full"]
@@ -40,7 +40,7 @@ ELEVATION_TOLERANCE_M = 400
 RATE_MAX = 10.0 / 3600.0   # 10 cm/h
 TUKEY_WINDOW = 11
 TUKEY_K = 1.8
-FLATLINE_DAYS = 3
+FLATLINE_DAYS = 7
 HIGH_ALTITUDE_THRESHOLD = 2900
 MIN_FLATLINE_VALUE = 2.0
 NEIGHBOR_K = 5
@@ -64,7 +64,7 @@ def flatline_filter(df, max_days=FLATLINE_DAYS, min_value=MIN_FLATLINE_VALUE):
     groups = (s != s.shift()).cumsum()
     group_sizes = s.groupby(groups).transform('size')
     group_values = s.groupby(groups).transform('first')
-    max_points = max_days * 48
+    max_points = max_days * 24  # hourly
     is_flatline = (group_sizes > max_points) & (group_values != 0) & (group_values > min_value)
     return ~is_flatline
 
@@ -230,7 +230,8 @@ def apply_snowheight_qc(df, temp_lookup, station_name, logger=None):
     flatline_count = int((~flatline_mask).sum())
     if flatline_count > 0 and logger:
         logger.info(f"  [{station_name}] Flatline candidates: {flatline_count:,} points (neighbour rule applied later)")
-    # do not drop here — post-pass sets to 0 only when majority of neighbours are 0
+    # Set flatline runs to NaN (single-station, no neighbour override)
+    df.loc[~flatline_mask, "value"] = np.nan
     YEARS = list(range(2020, 2026))
     total_summer_points = 0
     zero_summer_points = 0
@@ -264,11 +265,8 @@ def apply_snowheight_qc(df, temp_lookup, station_name, logger=None):
         tukey_mask = tukey_despike(df["value"].values)
         flagged["tukey"] = int((~tukey_mask).sum())
         df = df[tukey_mask]
-    # Micro-gap interpolation
-    if len(df) > 0:
-        df, n_pts = interpolate_micro_gaps_keep_index(df, max_gap_hours=2.0, col="value")
-        n_gaps = int(n_pts > 0)
-        flagged["micro_gap_filled"] = n_pts
+    # Micro-gap interpolation disabled
+    flagged["micro_gap_filled"] = 0
     used_aggressive = False
     if len(df) > 0:
         degrass_mask, used_aggressive = degrass_filter_v2_30(df, station_name=station_name,
@@ -339,10 +337,16 @@ def build_temp_station_lookup():
     stations = []
     for f in temp_files:
         try:
-            df = pd.read_parquet(f, columns=["station", "lat", "lon", "hoehe"])
-            if not df.empty:
-                stations.append(df.iloc[0])
-        except:
+            # Accept either "height" or "hoehe"
+            cols = ["station", "lat", "lon"]
+            df = pd.read_parquet(f, columns=None)
+            if "height" in df.columns and "hoehe" not in df.columns:
+                df = df.rename(columns={"height": "hoehe"})
+            needed = ["station", "lat", "lon", "hoehe"]
+            if not all(c in df.columns for c in needed) or df.empty:
+                continue
+            stations.append(df[needed].iloc[0])
+        except Exception:
             continue
     return pd.DataFrame(stations)
 
@@ -502,26 +506,7 @@ def main():
 
     logger.info("=== FINISHED v2.38_pipeline3 ===")
     logger.info(f"Output: {OUTPUT_QC_DIR}")
-
-
-
-
-    # === SPATIAL QC (k=10, elev cap 800 m, 4×MAD) ===
-    try:
-        from shared.spatial_qc import apply_spatial_qc_to_directory
-        n_spatial = apply_spatial_qc_to_directory(
-            OUTPUT_QC_DIR, variable="snow", k=10, elev_cap_m=800.0,
-            min_valid=7, mad_multiplier=4.0, precip_mode=False, logger=logger,
-        )
-        logger.info(f"Spatial QC removed {n_spatial} snow values")
-        from shared.spatial_qc import apply_snow_flatline_neighbour_rule
-        n_flat = apply_snow_flatline_neighbour_rule(
-            OUTPUT_QC_DIR, k=5, elev_cap_m=800.0, min_days=3.0,
-            min_value=2.0, zero_tol=0.5, logger=logger,
-        )
-        logger.info(f"Flatline neighbour rule set {n_flat} snow values to 0")
-    except Exception as e:
-        logger.error(f"Spatial QC failed: {e}")
+    # Spatial QC disabled for evaluation independence
 
 if __name__ == "__main__":
     main()
