@@ -147,23 +147,26 @@ def run_variable(cfg, var, fit_splits, score_splits, mode, n_folds, max_stations
           f"family={kcfg.family}  az={kcfg.alpha_z}  r={kcfg.aniso_ratio}  "
           f"int={kcfg.interactions}")
 
+    # Load the frozen model trained on pool × train (written by train_kriging.py)
+    from paths import get_kriging_model_path
+    from joblib import load
+    model_path = get_kriging_model_path(var, cfg["time_resolution"])
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"{var}: no frozen Kriging model at {model_path}. "
+            "Run Kriging/train_kriging.py first."
+        )
+    state = load(model_path)
+    model = KrigingInterpolator.from_state(state)
+    model.pack = pack
+    print(f"  loaded frozen model ← {model_path}")
+
     for fi, hold_names in enumerate(folds, start=1):
         hold_set = set(hold_names)
-        train = fit_df[~fit_df["station_name"].isin(hold_set)]
         hold = score_df[score_df["station_name"].isin(hold_set)]
-        if hold.empty or train["station_name"].nunique() < kcfg.min_stations:
+        if hold.empty:
             continue
-        model = KrigingInterpolator(kcfg)
-        model.pack = pack
-        model.fit(train, var, cfg["time_resolution"], cfg)
         t_model = None
-        if str(var).lower().startswith("rh") and kcfg.rh_t_mode == "predicted" and "temp_mean" in train.columns:
-            t_model = KrigingInterpolator(kcfg)
-            t_model.pack = pack
-            try:
-                t_model.fit(train, "temp_mean", cfg["time_resolution"], cfg)
-            except Exception:
-                t_model = None
         groups = list(hold.groupby("time", sort=False))
 
         def one(item):

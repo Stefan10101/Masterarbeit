@@ -186,38 +186,26 @@ def run_variable(cfg, var, fit_splits, score_splits, max_stations, checkpoint_ev
     print(f"  score rows {len(score_df):,}  (held-out stations × test quarters)")
     print(f"  n_obs={n_obs}  trees={rf_params['n_estimators']}")
 
-    _, encoder = prepare_covariates(
-        fit_df, fit_encoder=True, use_elev=use_elev, use_lc=use_lc,
-        extras=extras_for_var(fit_df, var, rh_t_mode, cfg),
-    )
     out_path = get_nested_llocv_path("RFSI", var, cfg["time_resolution"], "full")
     records = []
     t0 = time.perf_counter()
 
-    # Single fit on the pool; predict the held-out stations
+    # Load the frozen model trained on pool × train (written by train_rfsi.py)
+    from paths import get_rfsi_model_path
+    from joblib import load
+    model_path = get_rfsi_model_path(var, cfg["time_resolution"])
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"{var}: no frozen RFSI model at {model_path}. "
+            "Run RFSI/train_rfsi.py first."
+        )
+    blob = load(model_path)
+    model = blob["model"]
+    encoder = blob.get("encoder")
+    print(f"  loaded frozen model ← {model_path}")
+
     if score_df.empty or fit_df["station_name"].nunique() < min_stations:
         print("  insufficient data for held-out evaluation")
-        return
-    X_train, _ = prepare_covariates(
-        fit_df, encoder=encoder, use_elev=use_elev, use_lc=use_lc,
-        extras=extras_for_var(fit_df, var, rh_t_mode, cfg),
-    )
-    log_amt = str(cfg.get("time_resolution", "")).lower() != "monthly"
-    model = RFSI(
-        n_obs=n_obs, rf_params=rf_params,
-        two_step=two_step, tau_wet=tau_wet, var_name=var,
-        log_amount=log_amt,
-    )
-    try:
-        model.fit_pooled(
-            times=fit_df["time"].to_numpy(),
-            coords=fit_df[["x", "y"]].to_numpy(),
-            z=fit_df[var].to_numpy(),
-            X_cov=X_train,
-            min_stations=min_stations,
-        )
-    except RuntimeError as exc:
-        print(f"  skip {var}: {exc}")
         return
 
     # Donors for prediction: pool stations (any time, but typically same timestamp)

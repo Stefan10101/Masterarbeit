@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Fit the pooled U-Net on TRAIN timestamps, early-stop on DEV stations."""
+"""Fit the pooled U-Net on TRAIN timestamps.
+Early-stop monitor = fixed tune-targets on train-quarter times
+(relative val-loss drop < 0.3 % over the last 12 epochs)."""
 
 from __future__ import annotations
 
@@ -945,21 +947,25 @@ def train_one(panel, var, ccfg: CNNConfig, elev, clc, gx, gy, slope=None, sinasp
             flush=True,
         )
         dev_rmse = float(np.sqrt(max(dev, 0.0)))
-        dev_hist.append(dev_rmse)
+        dev_hist.append(dev)
         if dev < best_loss:
             best_loss = dev
             best_state = {k: v.detach().cpu().clone() for k, v in model.net.state_dict().items()}
-            wait = 0
-        else:
-            wait += 1
-            if wait >= ccfg.patience:
+        # Relative-improvement early stop: stop if relative drop in val loss
+        # over the last 12 epochs is < 0.3 %.
+        if len(dev_hist) >= 12:
+            old = dev_hist[-12]
+            new = dev_hist[-1]
+            if old > 0 and (old - new) / old < 0.003:
+                print(f"  relative-stop at epoch {epoch}  "
+                      f"rel_drop={(old - new) / old:.4f} < 0.003", flush=True)
                 break
         # Champion-relative abort: after 40 % of epochs, still > 20 % above
         # champion and flat/rising over the last 10 epochs.
         if (champion_rmse is not None and epoch + 1 >= min_epoch
                 and len(dev_hist) >= 10
                 and dev_rmse > champion_rmse * 1.20):
-            window = dev_hist[-10:]
+            window = [float(np.sqrt(max(x, 0.0))) for x in dev_hist[-10:]]
             if window[-1] >= window[0]:
                 print(f"  champion abort at epoch {epoch}  "
                       f"dev_rmse={dev_rmse:.3f} > {champion_rmse:.3f}", flush=True)
@@ -1003,18 +1009,21 @@ def main():
     variables = [args.variable] if args.variable else variables_from_cfg(cfg)
     for var in variables:
         panel = load_panel(cfg, var)
-        panel = prepare_for_tuning(panel, variable=var)
-        # Station hold-out on the tune (now 'dev') timestamps so donors exist.
-        # Without this every pool station is a target and build_frames drops the frame.
-        if "dev" in panel["split"].values:
-            rng = np.random.default_rng(int(cfg.get("cnn", {}).get("seed", 22)))
-            pool_names = panel.loc[panel["split"] == "dev", "station_name"].drop_duplicates().to_numpy()
-            pool_names = np.array(pool_names, copy=True)
-            rng.shuffle(pool_names)
-            n_tgt = max(1, int(round(len(pool_names) * 0.2)))
-            targets = set(pool_names[:n_tgt])
-            is_dev = panel["split"] == "dev"
-            panel.loc[is_dev & ~panel["station_name"].isin(targets), "split"] = "pool"
+        # Final training protocol:
+        # - Drop true held-out stations.
+        # - Train frames: pool stations on train quarters.
+        # - Validation frames: the fixed tune-targets on train-quarter timestamps.
+        from shared.splits.evaluation_sets import apply_evaluation_protocol, load_tune_targets
+        panel, _, _, _ = apply_evaluation_protocol(panel, variable=var)
+        panel = panel[~panel["is_heldout"]].copy()
+        tune_targets, _ = load_tune_targets(variable=var)
+        is_train = panel["split"] == "train"
+        is_tt = panel["station_name"].astype(str).isin(tune_targets)
+        # Label validation rows (tune-targets on train times) as 'dev' so train_one picks them up.
+        panel.loc[is_train & is_tt, "split"] = "dev"
+        panel.loc[is_train & ~is_tt, "split"] = "train"
+        # Drop everything else (tune/test quarters).
+        panel = panel[panel["split"].isin(["train", "dev"])]
         panel, _hours = apply_hour_cut(panel, time_res, args.hours)
         if args.max_times:
             panel = cap_timestamps(panel, args.max_times, time_res, seed=int(cfg["cnn"].get("seed", 22)))

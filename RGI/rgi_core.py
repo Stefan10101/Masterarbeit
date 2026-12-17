@@ -361,14 +361,17 @@ class RGI:
             history.append({"epoch": epoch, "train": tr, "val": va})
             if va + 1e-6 < best_val:
                 best_val = va
-                stale = 0
                 best_state = {k: v.detach().cpu().clone() for k, v in self.net.state_dict().items()}
-            else:
-                stale += 1
-            if stale >= self.cfg.patience:
-                if log:
-                    log(f"  early stop epoch {epoch}  val_mse={best_val:.4f}")
-                break
+            # Relative-improvement early stop: stop if relative drop in val loss
+            # over the last 12 epochs is < 0.3 %.
+            if len(history) >= 12:
+                old = history[-12]["val"]
+                new = history[-1]["val"]
+                if old > 0 and (old - new) / old < 0.003:
+                    if log:
+                        log(f"  relative-stop at epoch {epoch}  "
+                            f"rel_drop={(old - new) / old:.4f} < 0.003")
+                    break
             if on_epoch is not None and on_epoch(self, epoch, va):
                 aborted = True
                 if log:

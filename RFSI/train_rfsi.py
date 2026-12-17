@@ -66,11 +66,12 @@ def main():
         valid = valid.merge(stations, on="station_name", how="inner")
         valid = attach_region(valid, pack)
         valid, _, _, _ = apply_evaluation_protocol(valid, variable=var)
-        fit_valid = valid[valid["split"].isin(("train", "dev"))]
+        # Pure train quarters × non-held-out stations only (matches LLOCV protocol)
+        fit_valid = valid[(~valid["is_heldout"]) & (valid["split"] == "train")]
         if fit_valid.empty:
-            print(f"[SKIP] {var}: no train/dev rows")
+            print(f"[SKIP] {var}: no train rows on pool stations")
             continue
-        print(f"\n>>> {var}  fitting on {len(fit_valid):,} train+dev rows")
+        print(f"\n>>> {var}  fitting on {len(fit_valid):,} pool × train rows")
         X_cov, encoder = prepare_covariates(
             fit_valid, fit_encoder=True, use_elev=use_elev, use_lc=use_lc,
             extras=extras_for_var(fit_valid, var, str(rfsi_cfg.get("rh_t_mode", "none")), cfg),

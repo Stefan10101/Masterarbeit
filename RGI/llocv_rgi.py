@@ -120,19 +120,22 @@ def run_variable(cfg, var, fit_splits, score_splits, mode, n_folds, max_stations
     print(f"  folds={len(folds)}  k={rcfg.k}  layers={rcfg.n_layers}  "
           f"alpha={rcfg.alpha}  alpha_z={rcfg.alpha_z}")
 
+    # Load the frozen model trained on pool × train (written by train_rgi.py)
+    from paths import get_rgi_model_path
+    model_path = get_rgi_model_path(var, cfg["time_resolution"])
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"{var}: no frozen RGI model at {model_path}. "
+            "Run RGI/train_rgi.py first."
+        )
+    model = RGI.load(model_path)
+    print(f"  loaded frozen model ← {model_path}")
+
     for fi, hold_names in enumerate(folds, start=1):
         hold_set = set(hold_names)
-        train = fit_df[~fit_df["station_name"].isin(hold_set)]
         hold = score_df[score_df["station_name"].isin(hold_set)]
-        if hold.empty or train["station_name"].nunique() < rcfg.min_stations:
+        if hold.empty:
             continue
-        val = train[train["split"] == "dev"] if "dev" in train["split"].values else None
-        model = RGI(rcfg)
-        # log1p amount path only for precip/snow (two_step_var). Temperature
-        # and other unbounded variables stay on the raw scale so negatives
-        # are possible. The previous resolution test forced log1p on every
-        # non-monthly variable and floored temperature at 0.
-        model.fit(train, var, val_df=val if val is not None and len(val) else None)
         # Same-timestamp senders, excluding the held-out stations.
         for t, hold_t in hold.groupby("time", sort=False):
             others = panel[(panel["time"] == t) & (~panel["station_name"].isin(hold_set))]

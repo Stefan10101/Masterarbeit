@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Train one frozen Kriging model per variable on TRAIN+DEV and save it.
-Produce only loads this file.
+Train one frozen Kriging model per variable on pool stations × train quarters and save it.
+Produce and LLOCV only load this file.
 """
 from __future__ import annotations
 
@@ -59,12 +59,15 @@ def main():
         if str(var).lower().startswith("rh") and kcfg.rh_t_mode in ("predicted", "observed"):
             panel = attach_temperature(panel, cfg)
         panel = attach_pack_terrain(panel, pack)
-        fit = panel[panel["split"].isin(("train", "dev"))]
+        # Pure train quarters × non-held-out stations only (matches LLOCV protocol)
+        from shared.splits.evaluation_sets import apply_evaluation_protocol
+        panel, _, _, _ = apply_evaluation_protocol(panel, variable=var)
+        fit = panel[(~panel["is_heldout"]) & (panel["split"] == "train")]
         if fit.empty:
-            print(f"[SKIP] {var}: no train/dev rows")
+            print(f"[SKIP] {var}: no train rows on pool stations")
             continue
         print(f"\n>>> {var}  trend={kcfg.trend}  k={kcfg.k}  family={kcfg.family}  "
-              f"fitting on {len(fit):,} train+dev rows")
+              f"fitting on {len(fit):,} pool × train rows")
         model = KrigingInterpolator(kcfg)
         model.pack = pack
         info = model.fit(fit, var, time_res, cfg)

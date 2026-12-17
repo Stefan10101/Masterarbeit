@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Train one frozen RGI model per variable on TRAIN+DEV and save it.
-Produce only loads this file.
+Train one frozen RGI model per variable on pool stations × train quarters and save it.
+Produce and LLOCV only load this file.
 """
 from __future__ import annotations
 
@@ -34,10 +34,15 @@ def main():
 
     for var in variables:
         panel = attach_extras(load_panel(cfg, var), cfg, var)
-        fit = panel[panel["split"].isin(("train", "dev"))]
+        # Pure train quarters × non-held-out stations.
+        # Validation targets = the fixed tune-targets on the same train-quarter times.
+        from shared.splits.evaluation_sets import load_tune_targets
+        fit = panel[(~panel["is_heldout"]) & (panel["split"] == "train")]
         if fit.empty:
-            print(f"[SKIP] {var}: no train/dev rows")
+            print(f"[SKIP] {var}: no train rows on pool stations")
             continue
+        tune_targets, _ = load_tune_targets(variable=var)
+        val = fit[fit["station_name"].astype(str).isin(tune_targets)]
         tuned = {}
         from rgi_data import load_config as _  # already imported
         from produce_rgi_maps import load_tuned
@@ -48,8 +53,8 @@ def main():
         rcfg.two_step = bool(rgi_cfg.get("two_step", True)) and (
             str(var).lower().startswith("precip") or str(var).lower().startswith("snow")
         )
-        print(f"\n>>> {var}  fitting on {len(fit):,} train+dev rows")
-        val = fit[fit["split"] == "dev"]
+        print(f"\n>>> {var}  fitting on {len(fit):,} pool × train rows  "
+              f"(val targets={len(val):,} on train times)")
         model = RGI(rcfg)
         info = model.fit(fit, var, val_df=val if len(val) else None)
         path = get_rgi_model_path(var, time_res)

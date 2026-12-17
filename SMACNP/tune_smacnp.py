@@ -234,12 +234,15 @@ def train_one(cfg, feat_cols, two_step, device, y_scaler,
             break
         if rmse < best_rmse - 1e-4:
             best_rmse = rmse
-            patience = 0
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-        else:
-            patience += 1
-            if patience >= max_patience:
-                print(f"  early stop at epoch {epoch}")
+        # Relative-improvement early stop: stop if relative drop in val RMSE
+        # over the last 12 epochs is < 0.3 %.
+        if len(history) >= 12:
+            old = history[-12]["val_rmse"]
+            new = history[-1]["val_rmse"]
+            if old > 0 and (old - new) / old < 0.003:
+                print(f"  relative-stop at epoch {epoch}  "
+                      f"rel_drop={(old - new) / old:.4f} < 0.003")
                 break
         if (champion_rmse is not None and epoch + 1 >= min_epoch
                 and len(history) >= 10
