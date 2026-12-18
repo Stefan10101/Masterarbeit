@@ -18,6 +18,7 @@ from rgi_core import RGI
 from llocv_rgi import cfg_to_rgi
 from paths import get_rgi_model_path
 from shared.time_res import add_time_res_arg, apply_time_res, variables_from_cfg
+from shared.splits.evaluation_sets import apply_evaluation_protocol, load_tune_targets
 
 
 def main():
@@ -34,17 +35,16 @@ def main():
 
     for var in variables:
         panel = attach_extras(load_panel(cfg, var), cfg, var)
+        # Apply protocol so is_heldout and split columns exist.
+        panel, _, _, _ = apply_evaluation_protocol(panel, variable=var)
         # Pure train quarters × non-held-out stations.
         # Validation targets = the fixed tune-targets on the same train-quarter times.
-        from shared.splits.evaluation_sets import load_tune_targets
         fit = panel[(~panel["is_heldout"]) & (panel["split"] == "train")]
         if fit.empty:
             print(f"[SKIP] {var}: no train rows on pool stations")
             continue
         tune_targets, _ = load_tune_targets(variable=var)
         val = fit[fit["station_name"].astype(str).isin(tune_targets)]
-        tuned = {}
-        from rgi_data import load_config as _  # already imported
         from produce_rgi_maps import load_tuned
         tuned = load_tuned(hyper_source(cfg, var), time_res)
         tuned["extra_cols"] = extra_cols_for_var(var, cfg)
